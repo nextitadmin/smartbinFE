@@ -33,6 +33,50 @@ const PaymentReceipts = () => {
   const [walletBalance, setWalletBalance] = useState("");
   const [showBalance, setShowBalance] = useState(true);
   const [transactionReference, setTransactionReference] = useState(null);
+  const [verifyingRef, setVerifyingRef] = useState(null);
+
+  const handleManualVerify = async (ref) => {
+    if (!ref) return;
+    setVerifyingRef(ref);
+    try {
+      console.log("Calling mockVerify for ref:", ref);
+      const { data } = await api.get(`/wallets/mock-verify?reference=${encodeURIComponent(ref)}`);
+      console.log("mockVerify result:", data);
+      if (data?.success || data?.succeeded) {
+        setNotification({
+          type: "success",
+          message: data?.message || "Transaction verified successfully! Wallet credited.",
+        });
+      } else {
+        setNotification({
+          type: "error",
+          message: data?.message || "Verification did not succeed.",
+        });
+      }
+      await fetchBalance();
+      await fetchData();
+    } catch (err) {
+      console.error("Error in mockVerify:", err);
+      try {
+        const fallbackRes = await api.get(`/api/v1/wallets/mock-verify?reference=${encodeURIComponent(ref)}`);
+        if (fallbackRes.data?.success || fallbackRes.data?.succeeded) {
+          setNotification({
+            type: "success",
+            message: fallbackRes.data?.message || "Transaction verified successfully! Wallet credited.",
+          });
+          await fetchBalance();
+          await fetchData();
+          return;
+        }
+      } catch (e2) { }
+      setNotification({
+        type: "error",
+        message: err?.response?.data?.message || "Verification request failed.",
+      });
+    } finally {
+      setVerifyingRef(null);
+    }
+  };
 
   const fetchData = async () => {
     try {
@@ -84,13 +128,53 @@ const PaymentReceipts = () => {
 
   const fetchBalance = async () => {
     try {
-      const { data } = await api.get("/wallets");
+      let balance = null;
 
-      const balance = data?.data?.balance ?? 0;
-      setWalletBalance(formatCurrency(balance));
+      // 1. Try /wallets endpoint
+      try {
+        const { data } = await api.get("/wallets");
+        console.log("Wallet /wallets API response:", data);
+        if (data) {
+          balance =
+            data?.data?.acctNSubs?.walletBalance ??
+            data?.data?.walletBalance ??
+            data?.data?.balance ??
+            data?.walletBalance ??
+            data?.balance;
+        }
+      } catch (err) {
+        console.warn("Error fetching /wallets:", err);
+      }
 
+      // 2. Fallback to /corporate/wallets if balance still not found
+      if (balance === null || balance === undefined) {
+        try {
+          const corpWalletRes = await api.get("/corporate/wallets");
+          console.log("Wallet /corporate/wallets API response:", corpWalletRes.data);
+          const cData = corpWalletRes.data;
+          balance =
+            cData?.data?.acctNSubs?.walletBalance ??
+            cData?.data?.walletBalance ??
+            cData?.data?.balance ??
+            cData?.walletBalance ??
+            cData?.balance;
+        } catch (err) { }
+      }
+
+      // 3. Fallback to /corporates/dashboard
+      if (balance === null || balance === undefined) {
+        try {
+          const dashRes = await api.get("/corporates/dashboard");
+          console.log("Wallet /corporates/dashboard API response:", dashRes.data);
+          if (dashRes.data?.success && dashRes.data?.walletBalance !== undefined) {
+            balance = dashRes.data.walletBalance;
+          }
+        } catch (err) { }
+      }
+
+      setWalletBalance(formatCurrency(balance ?? 0));
     } catch (error) {
-      console.log(error);
+      console.log("Error in fetchBalance:", error);
     }
   };
 
@@ -326,7 +410,8 @@ const PaymentReceipts = () => {
     if (modalName === "success") {
       setShowSuccessModal(false);
       setTopUpAmount("");
-      window.location.reload();
+      fetchBalance();
+      fetchData();
     }
     if (modalName === "topup") setShowTopUpModal(false);
 
@@ -434,11 +519,9 @@ const PaymentReceipts = () => {
         });
 
         fetchBalance(); // Refresh balance
+        fetchData();
         closeModal("topup"); // Close top-up modal
         openModal("success"); // Show success modal
-        setTimeout(() => {
-          window.location.reload();
-        }, 2500);
       } else {
         setNotification({
           type: "error",
@@ -607,9 +690,8 @@ const PaymentReceipts = () => {
                     <button
                       onClick={filterData}
                       type="button"
-                      className={`px-4 lg:mx-4 py-2 border border-zinc-300 text-sm font-medium rounded-xl focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 ${
-                        showFilterPanel ? 'bg-green-50 border-green-300 text-green-700 font-semibold' : 'text-zinc-700 bg-white hover:bg-zinc-50'
-                      }`}
+                      className={`px-4 lg:mx-4 py-2 border border-zinc-300 text-sm font-medium rounded-xl focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 ${showFilterPanel ? 'bg-green-50 border-green-300 text-green-700 font-semibold' : 'text-zinc-700 bg-white hover:bg-zinc-50'
+                        }`}
                     >
                       Filter
                     </button>
@@ -824,13 +906,36 @@ const PaymentReceipts = () => {
                                 {payment.paymentMethod}
                               </td>
                               <td className="px-4 py-3 whitespace-nowrap">
-                                <span
-                                  className={`px-3 py-1 border rounded-full text-xs font-medium inline-block ${getStatusClass(
-                                    payment.status
-                                  )}`}
-                                >
-                                  {payment.status}
-                                </span>
+                                <div className="flex items-center gap-2">
+                                  <span
+                                    className={`px-3 py-1 border rounded-full text-xs font-medium inline-block ${getStatusClass(
+                                      payment.status
+                                    )}`}
+                                  >
+                                    {payment.status}
+                                  </span>
+                                  {(payment.status?.toLowerCase() === "abandoned" || payment.status?.toLowerCase() === "pending") && payment.transactionRef && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleManualVerify(payment.transactionRef)}
+                                      disabled={verifyingRef === payment.transactionRef}
+                                      className="text-xs px-2.5 py-1 bg-green-600 hover:bg-green-700 text-white font-medium rounded-lg shadow-sm transition disabled:opacity-50 flex items-center gap-1"
+                                      title="Verify this transaction via WalletController_mockVerify"
+                                    >
+                                      {verifyingRef === payment.transactionRef ? (
+                                        <>
+                                          <svg className="animate-spin h-3 w-3 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                          </svg>
+                                          <span>Verifying...</span>
+                                        </>
+                                      ) : (
+                                        "Verify"
+                                      )}
+                                    </button>
+                                  )}
+                                </div>
                               </td>
                             </tr>
                           );
@@ -1054,7 +1159,7 @@ const PaymentReceipts = () => {
                 <p className="text-zinc-500">Add funds to your wallet</p>
               </div>
 
-              <form onSubmit={handleTopUpSubmit}>
+              <form onSubmit={(e) => e.preventDefault()}>
                 <div className="space-y-4">
                   <div>
                     <label
@@ -1110,13 +1215,19 @@ const PaymentReceipts = () => {
                     customerName={corporateInfo?.businessName || corporateInfo?.companyName || `${corporateInfo?.firstName || ''} ${corporateInfo?.lastName || ''}`.trim() || "Corporate User"}
                     email={useAuthStore.getState().email || corporateInfo?.emailAddress || "corporate@email.com"}
                     userType="corporate"
-                    onSuccess={() => {
+                    onSuccess={async (res) => {
+                      const ref = res?.reference || res?.tranref;
+                      if (ref) {
+                        try {
+                          await api.get(`/wallets/mock-verify?reference=${ref}`);
+                        } catch (e) {
+                          console.warn("Mock verify call in onSuccess:", e);
+                        }
+                      }
                       fetchBalance();
+                      fetchData();
                       closeModal("topup");
                       openModal("success");
-                      setTimeout(() => {
-                        window.location.reload();
-                      }, 2500);
                     }}
                     onClose={() => {
                       console.log("Pay4It closed");
@@ -1134,8 +1245,8 @@ const PaymentReceipts = () => {
         <div
           // Using fixed positioning to overlay on the page
           className={`fixed top-5 right-5 p-4 rounded-lg shadow-lg max-w-sm z-50 ${notification.type === "success"
-              ? "bg-green-100 border border-green-400 text-green-800"
-              : "bg-red-100 border border-red-400 text-red-800"
+            ? "bg-green-100 border border-green-400 text-green-800"
+            : "bg-red-100 border border-red-400 text-red-800"
             }`}
           // ARIA roles for accessibility
           role={notification.type === "error" ? "alert" : "status"}
@@ -1146,8 +1257,8 @@ const PaymentReceipts = () => {
             <button
               onClick={clearNotification}
               className={`ml-4 text-xl font-semibold leading-none ${notification.type === "success"
-                  ? "text-green-800 hover:text-green-900"
-                  : "text-red-800 hover:text-red-900"
+                ? "text-green-800 hover:text-green-900"
+                : "text-red-800 hover:text-red-900"
                 } focus:outline-none`}
               aria-label="Close notification"
             >

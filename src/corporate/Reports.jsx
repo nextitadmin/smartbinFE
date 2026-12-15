@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import Sidebar from '../components/Sidebar';
 import Topbar from '../components/CorporateTopBar';
 import api from '../api/axiosConfig';
@@ -367,10 +368,24 @@ const ReportsPage = () => {
 
     const [rowActionModal, setRowActionModal] = useState(false);
     const [currentDataId, setCurrentDataId] = useState({});
+    const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
     const modalRef = useRef();
 
-    const handleRowAction = (appId, reportType) => {
-        setCurrentDataId({id : appId, type : reportType});
+    const handleRowAction = (event, appId, reportType) => {
+        event.stopPropagation();
+        if (rowActionModal && currentDataId.id === appId) {
+            setRowActionModal(false);
+            return;
+        }
+        const rect = event.currentTarget.getBoundingClientRect();
+        const menuWidth = 160;
+        const menuHeight = 56;
+        const openUpwards = rect.bottom + menuHeight + 12 > window.innerHeight;
+        const top = openUpwards ? rect.top - menuHeight - 6 : rect.bottom + 6;
+        const left = Math.max(8, Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - 8));
+
+        setMenuPosition({ top, left });
+        setCurrentDataId({ id: appId, type: reportType });
         setRowActionModal(true);
     };
 
@@ -513,8 +528,8 @@ const ReportsPage = () => {
 
                                         </div>
                                     ) : (
-                                        <div className='bg-white rounded-2xl '>
-                                            <table className="w-full min-w-[700px] m-4 bg-white ">
+                                        <div className='bg-white rounded-2xl p-2 md:p-4'>
+                                            <table className="w-full min-w-[700px] bg-white">
                                                 <thead className="border-b border-zinc-200">
                                                     <tr>
                                                         <th className="lg:p-6 p-3 text-left text-xs font-medium text-zinc-500 uppercase tracking-wider w-12">S/N</th>
@@ -551,9 +566,10 @@ const ReportsPage = () => {
                                                                     {report.reportType}
                                                                 </span>
                                                             </td>
-                                                            <td className="lg:p-6 p-3 text-sm text-zinc-500 whitespace-nowrap relative">
+                                                            <td className="lg:p-6 p-3 text-sm text-zinc-500 whitespace-nowrap">
                                                                 <button
-                                                                    onClick={() => handleRowAction(report.id, report.reportType)}
+                                                                    onMouseDown={(e) => e.stopPropagation()}
+                                                                    onClick={(e) => handleRowAction(e, report.id, report.reportType)}
                                                                     type="button"
                                                                     className="p-1 text-zinc-500 hover:text-zinc-700"
                                                                 >
@@ -561,15 +577,6 @@ const ReportsPage = () => {
                                                                         <path d="M10 6a2 2 0 110-4 2 2 0 010 4zM10 12a2 2 0 110-4 2 2 0 010 4zM10 18a2 2 0 110-4 2 2 0 010 4z"></path>
                                                                     </svg>
                                                                 </button>
-                                                                {rowActionModal && currentDataId.id === report.id && (
-                                                                    <div
-                                                                    ref={modalRef}
-                                                                    className="absolute z-50 bg-white rounded-xl shadow-xl p-4 "
-                                                                    style={{ minWidth: 180 }}
-                                                                    >
-                                                                    <p onClick={handleReportView} className='p-2 cursor-pointer'>View</p>
-                                                                    </div>
-                                                                )}
                                                             </td>
                                                         </tr>
                                                     ))}
@@ -578,6 +585,23 @@ const ReportsPage = () => {
                                         </div>
                                     )}
                                 </div>
+
+                                {rowActionModal && createPortal(
+                                    <div
+                                        ref={modalRef}
+                                        className="fixed z-50 bg-white border border-zinc-200 rounded-xl shadow-xl py-2 px-1"
+                                        style={{ top: menuPosition.top, left: menuPosition.left, minWidth: 160 }}
+                                    >
+                                        <button
+                                            type="button"
+                                            onClick={handleReportView}
+                                            className="w-full text-left px-4 py-2 text-sm text-zinc-700 hover:bg-zinc-50 rounded-lg cursor-pointer font-medium"
+                                        >
+                                            View
+                                        </button>
+                                    </div>,
+                                    document.body
+                                )}
 
                                 {isModalOpen && (
                                     <div className="fixed inset-0 bg-black/30 flex items-center justify-center p-4 z-40 transition-opacity duration-300 ease-in-out">

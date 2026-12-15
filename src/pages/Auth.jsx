@@ -125,10 +125,10 @@ export default function Login() {
             }
         } catch (error) {
             setStartLogin(false);
-             setNotification({
-                    type: "error",
-                    message: error.response?.data?.message || "Wrong email or password",
-                });
+            setNotification({
+                type: "error",
+                message: error.response?.data?.message || "Wrong email or password",
+            });
             console.error("Error during login", error);
         }
     };
@@ -175,9 +175,9 @@ export default function Login() {
                             </label>
                             <div className="flex lg:gap-12  flex-wrap gap-4 ">
                                 {[
-                                    { value: "resident", label: "A resident" },
-                                    { value: "corporate", label: "Corporate body" },
-                                    { value: "agent", label: "An agent" },
+                                    { value: "resident", label: "A Resident" },
+                                    { value: "corporate", label: "Corporate Body" },
+                                    { value: "agent", label: "An Agent" },
                                     { value: "facilitymgr", label: "Facility Manager" },
 
 
