@@ -468,7 +468,7 @@ const ClientPreferences = () => {
             {/* Choose Tenant Modal (Figma Spec) */}
             {isTenantModalOpen && (
                 <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-                    <div className="bg-white rounded-[16px] p-10 w-full max-w-[530px] shadow-xl font-sans relative" style={{ minHeight: '551px' }}>
+                    <div className="bg-white rounded-[16px] p-6 sm:p-10 w-full max-w-[530px] shadow-xl font-sans relative max-h-[90vh] overflow-y-auto" style={{ minHeight: '551px' }}>
                         {/* Close button */}
                         <button 
                             onClick={() => setIsTenantModalOpen(false)} 
@@ -636,7 +636,7 @@ const ClientPreferences = () => {
             {/* Payment Method Modal */}
             {isPaymentModalOpen && (
                 <div className="fixed inset-0 bg-zinc-950/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-                    <div className="bg-white rounded-2xl w-full max-w-lg shadow-xl overflow-hidden">
+                    <div className="bg-white rounded-2xl w-full max-w-lg shadow-xl overflow-hidden max-h-[90vh] overflow-y-auto">
                         <div className="px-6 py-4 border-b border-zinc-200 flex justify-between items-center">
                             <h3 className="text-lg font-semibold text-zinc-800">Select Payment Method</h3>
                             <button onClick={() => setIsPaymentModalOpen(false)} className="text-zinc-400 hover:text-zinc-600">

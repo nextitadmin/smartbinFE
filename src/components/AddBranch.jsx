@@ -226,7 +226,7 @@ export default function AddBranchModal({ isOpen, onClose, onSuccess }) {
             onClick={handleClose}
         >
             <div
-                className="bg-white rounded-xl w-full max-w-xl transform transition-all duration-300 animate-fade-in-up"
+                className="bg-white rounded-xl w-full max-w-xl transform transition-all duration-300 animate-fade-in-up max-h-[90vh] overflow-y-auto"
                 onClick={(e) => e.stopPropagation()}
             >
                 <div className="p-6 relative">

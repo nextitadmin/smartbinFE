@@ -11,7 +11,7 @@ const PlusIcon = () => (
 );
 
 const DotsVerticalIcon = ({ onClick }) => (
-    <svg onClick={onClick} xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-6 h-6 cursor-pointer text-zinc-500">
+    <svg onClick={onClick} xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-6 h-6 cursor-pointer text-zinc-500" role="button" aria-label="Actions">
         <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.75a.75.75 0 110-1.5.75.75 0 010 1.5zM12 12.75a.75.75 0 110-1.5.75.75 0 010 1.5zM12 18.75a.75.75 0 110-1.5.75.75 0 010 1.5z" />
     </svg>
 );
@@ -50,6 +50,26 @@ const TeamMembers = () => {
     const [endDateFilter, setEndDateFilter] = useState('');
     const [notification, setNotification] = useState(null);
     const [activeActionMenu, setActiveActionMenu] = useState(null);
+    // Screen position for the row action menu; it's rendered with position:fixed so the
+    // table's sideways-scrolling box can't clip it or make you scroll to reach it
+    const [actionMenuPos, setActionMenuPos] = useState({ top: 0, left: 0 });
+
+    // The floating menu doesn't move with the page, so close it on scroll/resize or a click elsewhere
+    useEffect(() => {
+        if (activeActionMenu === null) return;
+        const close = () => setActiveActionMenu(null);
+        const onPointerDown = (e) => {
+            if (!e.target.closest?.('[data-action-menu]')) close();
+        };
+        window.addEventListener('scroll', close, true);
+        window.addEventListener('resize', close);
+        document.addEventListener('mousedown', onPointerDown);
+        return () => {
+            window.removeEventListener('scroll', close, true);
+            window.removeEventListener('resize', close);
+            document.removeEventListener('mousedown', onPointerDown);
+        };
+    }, [activeActionMenu]);
     const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
     const [userToDelete, setUserToDelete] = useState(null);
     const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false);
@@ -80,7 +100,15 @@ const TeamMembers = () => {
         }
     }, [notification]);
 
-    const handleActionMenuToggle = (userId) => {
+    const handleActionMenuToggle = (userId, event) => {
+        if (event?.currentTarget) {
+            const r = event.currentTarget.getBoundingClientRect();
+            const menuWidth = 192, menuHeight = 96;
+            const left = Math.max(8, Math.min(r.right - menuWidth, window.innerWidth - menuWidth - 8));
+            const below = r.bottom + 4;
+            const top = below + menuHeight > window.innerHeight - 8 ? Math.max(8, r.top - menuHeight - 4) : below;
+            setActionMenuPos({ top, left });
+        }
         setActiveActionMenu(activeActionMenu === userId ? null : userId);
     };
 
@@ -600,7 +628,7 @@ const TeamMembers = () => {
                                                         </span>
                                                     </div>
                                                 </th>
-                                                <th scope="col" className="px-4 py-3 text-center">Action</th>
+                                                <th scope="col" className="px-4 py-3 text-center sticky right-0 bg-white shadow-[-6px_0_6px_-6px_rgba(0,0,0,0.15)]">Action</th>
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -619,10 +647,10 @@ const TeamMembers = () => {
                                                             <td className="px-4 py-3 font-medium text-zinc-900 whitespace-nowrap">{app.phoneNo}</td>
                                                             <td className="px-4 py-3 font-medium text-zinc-900 whitespace-nowrap">{app.branch}</td>
                                                             <td className="px-4 py-3 whitespace-nowrap">{app.dateAdded}</td>
-                                                            <td className="py-4 px-6 text-sm text-zinc-500 relative">
-                                                                <DotsVerticalIcon onClick={() => handleActionMenuToggle(app.id)} />
+                                                            <td className="py-4 px-4 text-sm text-zinc-500 sticky right-0 bg-white shadow-[-6px_0_6px_-6px_rgba(0,0,0,0.15)]">
+                                                                <span data-action-menu><DotsVerticalIcon onClick={(e) => { e.stopPropagation(); handleActionMenuToggle(app.id, e); }} /></span>
                                                                 {activeActionMenu === app.id && (
-                                                                    <div className="absolute right-8 top-0 z-10 w-48 bg-white rounded-xl shadow-lg border border-zinc-200">
+                                                                    <div data-action-menu className="fixed z-40 w-48 bg-white rounded-xl shadow-lg border border-zinc-200" style={{ top: actionMenuPos.top, left: actionMenuPos.left }}>
                                                                         <a href="#" onClick={(e) => { e.preventDefault(); handleEditClick(app); }} className="block px-4 py-2 text-sm text-zinc-700 hover:bg-zinc-100">Edit</a>
                                                                         <a href="#" onClick={(e) => { e.preventDefault(); handleDeleteClick(app); }} className="block px-4 py-2 text-sm text-red-600 hover:bg-zinc-100">Delete</a>
                                                                     </div>

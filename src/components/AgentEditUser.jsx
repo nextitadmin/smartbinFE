@@ -77,7 +77,7 @@ const BranchForm = ({ branch, index, onUpdate, onRemove, onToggleCollapse, isCol
                             className="mt-1 block w-full rounded-xl border border-zinc-300 focus:border-green-700 focus:ring-green-700 sm:text-sm p-3 h-14 bg-white"
                         >
                             <option value="">Select</option>
-                            <option value="existing">Existing</option>
+                            <option value="returning">Returning</option>
                             <option value="new">New</option>
                         </select>
                     </div>
@@ -147,7 +147,7 @@ const ConfirmationModal = ({ show, onClose, onConfirm, userData, branches }) => 
 
     return (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50 font-inter">
-            <div className="bg-white rounded-lg shadow-xl p-6 w-full max-w-md">
+            <div className="bg-white rounded-lg shadow-xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
                 <div className="flex justify-between items-center mb-4">
                     <h3 className="text-xl font-semibold text-zinc-900">Confirm Update User</h3>
                     <button onClick={onClose} className="text-zinc-400 hover:text-zinc-600">
@@ -328,7 +328,7 @@ const EditUserModal = ({ show, onClose, devMode = false, userType, userId }) => 
                             address: b.branchAddress || '',
                             localGovernment: b.localGovernmentArea || '',
                             closestLandmark: b.closestLandmark || '',
-                            lawmaCustomerType: b.lawmaCustomerType === 'Returning' ? 'existing' : (b.lawmaCustomerType === 'New' ? 'new' : ''),
+                            lawmaCustomerType: b.lawmaCustomerType === 'Returning' ? 'returning' : (b.lawmaCustomerType === 'New' ? 'new' : ''),
                             isCollapsed: true
                         }))
                     };
@@ -343,7 +343,7 @@ const EditUserModal = ({ show, onClose, devMode = false, userType, userId }) => 
                         lastName: data.lastName || '',
                         emailAddress: data.email || '',
                         phoneNumber: data.phoneNumber || '',
-                        lawmaCustomerType: data.lawmaCustomerType === 'Returning' ? 'existing' : (data.lawmaCustomerType === 'New' ? 'new' : ''),
+                        lawmaCustomerType: data.lawmaCustomerType === 'Returning' ? 'returning' : (data.lawmaCustomerType === 'New' ? 'new' : ''),
                         buildingType: data.buildingType || '',
                         houseNumber: data.houseNumber || '',
                         flatNumber: data.flatNumber || '',
@@ -451,7 +451,7 @@ const EditUserModal = ({ show, onClose, devMode = false, userType, userId }) => 
                         localGovernmentArea: String(b.localGovernment || b.localGovernmentArea || ''),
                         closestLandmark: b.closestLandmark,
                         state: b.state || "Lagos",
-                        lawmaCustomerType: b.lawmaCustomerType === 'existing' ? 'Returning' : (b.lawmaCustomerType === 'new' ? 'New' : 'Returning')
+                        lawmaCustomerType: b.lawmaCustomerType === 'returning' ? 'Returning' : (b.lawmaCustomerType === 'new' ? 'New' : 'Returning')
                     })),
                 };
                 if (dataToSend.password) {
@@ -474,7 +474,7 @@ const EditUserModal = ({ show, onClose, devMode = false, userType, userId }) => 
                     address: dataToSend.fullAddress,
                     closestLandmark: dataToSend.closestLandmark,
                     localGovernmentArea: String(dataToSend.localGovernment || ''),
-                    lawmaCustomerType: dataToSend.lawmaCustomerType === 'existing' ? 'Returning' : (dataToSend.lawmaCustomerType === 'new' ? 'New' : 'Returning')
+                    lawmaCustomerType: dataToSend.lawmaCustomerType === 'returning' ? 'Returning' : (dataToSend.lawmaCustomerType === 'new' ? 'New' : 'Returning')
                 };
                 if (dataToSend.password) {
                     payload.password = dataToSend.password;
@@ -659,8 +659,8 @@ const EditUserModal = ({ show, onClose, devMode = false, userType, userId }) => 
                                             onChange={handleChange}
                                             className="mt-1 block w-full rounded-xl border border-zinc-300 focus:border-green-700 focus:ring-green-700 sm:text-sm p-3 h-14 bg-white"
                                         >
-                                            <option value="">Select existing or new</option>
-                                            <option value="existing">Existing</option>
+                                            <option value="">Select returning or new</option>
+                                            <option value="returning">Returning</option>
                                             <option value="new">New</option>
                                         </select>
                                     </div>

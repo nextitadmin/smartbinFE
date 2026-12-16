@@ -578,7 +578,7 @@ const PaymentReceipts = () => {
                           Available Balance
                         </p>
                         <div className="flex items-center ">
-                          <h2 className="text-white text-3xl font-sans mt-1 mr-20">
+                          <h2 className="text-white text-3xl font-sans mt-1 mr-4 lg:mr-20">
                             {" "}
                             {showBalance ? `${walletBalance || "₦ 0.00"}` : "₦ ****"}
                           </h2>
@@ -1011,7 +1011,7 @@ const PaymentReceipts = () => {
           onClick={() => closeModal("success")}
           className="fixed inset-0 bg-black/10 bg-opacity-60 flex justify-center items-center z-50 p-4 transition-opacity duration-300"
         >
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-xl relative p-6 py-12 md:p-8">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-xl relative p-6 py-12 md:p-8 max-h-[90vh] overflow-y-auto">
             <button
               onClick={() => closeModal("success")}
               className="absolute top-8 right-8 text-zinc-700 hover:text-red-600"
@@ -1130,7 +1130,7 @@ const PaymentReceipts = () => {
       {/* Top Up Modal */}
       {showTopUpModal && (
         <div className="fixed inset-0 bg-black/10 bg-opacity-60 flex justify-center items-center z-50 p-4 transition-opacity duration-300">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-xl relative p-6 md:p-10">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-xl relative p-6 md:p-10 max-h-[90vh] overflow-y-auto">
             <button
               onClick={handleTopUpClose}
               className="absolute top-10 right-8 text-zinc-700 hover:text-red-600"

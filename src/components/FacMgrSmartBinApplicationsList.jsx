@@ -58,15 +58,17 @@ const SmartBinApplicationsList = ({ onApplyClick, refreshTrigger }) => {
                 const list = Array.isArray(data.data.data) ? data.data.data : (Array.isArray(data.data) ? data.data : []);
                 const newData = list.map((item) => ({
                     id: item.id || item._id,
-                    orderId: item.orderID || item.orderId || '',
+                    orderId: item.orderID || item.orderId || item.binId || item.transactionReference || '',
                     date: (item.requestDate || item.createdAt || '').slice(0, 10),
-                    address: item.residentDetails || item.address || '-',
+                    address: item.residentDetails || [item.flatNumber && `Flat ${item.flatNumber}`, item.buildingName && item.buildingName !== item.address?.split(' ')[0] ? item.buildingName : '', item.address].filter(Boolean).join(', ') || '-',
                     status: item.statusName || item.status || 'Pending',
                     deliveredDate: item.deliveredDate,
                     deliveredBy: item.deliveredBy,
                     approvedDate: item.approvedDate,
-                    customerName: item.residentFullName || item.customerName || '',
+                    customerName: item.residentFullName || item.customerName || item.tenantName || item.email || '',
                     customerType: item.customerType || 'Resident',
+                    phoneNo: item.phone || item.phoneNumber || item.phoneNo || '-',
+                    emailAddress: item.email || item.emailAddress || '-',
                     buildingName: item.buildingName ?? item.houseNo ?? item.propertyName ?? '-',
                     binType: item.binType ?? item.binTypeName ?? 'Smart',
                 }));

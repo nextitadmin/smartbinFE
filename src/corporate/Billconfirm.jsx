@@ -121,17 +121,17 @@ function BillConfirm() {
                     </div>
 
                 </div>
-                <section className=" flex items-center justify-center lg:max-w-7xl mx-auto my-36 px-4 sm:px-6 lg:px-8">
+                <section className="flex items-center justify-center w-full lg:max-w-7xl mx-auto my-12 sm:my-36 px-4 sm:px-6 lg:px-8">
 
-                    <div className=" flex flex-col  bg-white lg:p-12 p-6">
-                        <div className="max-w-md  ">
+                    <div className="flex flex-col bg-white lg:p-12 p-4 sm:p-6 w-full max-w-md min-w-0">
+                        <div className="max-w-md w-full">
                             <h2 className="text-3xl font-bold mb-1 sans">Confirm It’s you</h2>
                             <p className="text-zinc-400 mb-8">
                                 Enter the 5 digit code that was sent to your email address
                             </p>
 
                             <label className="block text-left font-medium mb-2 text-black text-lg">Enter Code</label>
-                            <div className="flex gap-3 mb-6">
+                            <div className="flex gap-2 sm:gap-3 mb-6">
                                 {code.map((digit, idx) => (
                                     <input
                                         key={idx}

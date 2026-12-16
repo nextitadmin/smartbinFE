@@ -112,8 +112,8 @@ const BranchForm = ({ branch, index, onUpdate, onRemove, onToggleCollapse, isCol
                             onChange={handleChange}
                             className="mt-1 block w-full rounded-xl border border-zinc-300  focus:border-green-700 focus:ring-green-700 sm:text-sm p-3 h-14 bg-white"
                         >
-                            <option value="">Select existing or new</option>
-                            <option value="existing">Existing</option>
+                            <option value="">Select returning or new</option>
+                            <option value="returning">Returning</option>
                             <option value="new">New</option>
                         </select>
                     </div>
@@ -171,7 +171,7 @@ const BranchForm = ({ branch, index, onUpdate, onRemove, onToggleCollapse, isCol
                         <button
                             type="button"
                             onClick={() => onToggleCollapse(index)}
-                            className="inline-flex justify-center rounded-md border border-transparent bg-green-700 py-2 px-20  font-medium text-white  hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 transition duration-150 ease-in-out"
+                            className="inline-flex justify-center rounded-md border border-transparent bg-green-700 py-2 px-8 sm:px-20  font-medium text-white  hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 transition duration-150 ease-in-out"
                         >
                             Save
                         </button>
@@ -195,7 +195,7 @@ const ConfirmationModal = ({ show, onClose, onConfirm, userData, branches }) => 
 
     return (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50 font-inter">
-            <div className="bg-white rounded-lg shadow-xl p-6 w-full max-w-md">
+            <div className="bg-white rounded-lg shadow-xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
                 <div className="flex justify-between items-center mb-4">
                     <h3 className="text-xl font-semibold text-zinc-900">Confirm User Details</h3>
                     <button onClick={onClose} className="text-zinc-400 hover:text-zinc-600">
@@ -527,7 +527,7 @@ const SignUpModal = ({ show, onClose }) => {
                     address: dataToSend.address,
                     closestLandmark: dataToSend.closestLandmark,
                     localGovernmentArea: String(dataToSend.lga || ''),
-                    lawmaCustomerType: dataToSend.lawmaCustomerType === 'existing' ? 'Returning' : (dataToSend.lawmaCustomerType === 'new' ? 'New' : 'Returning')
+                    lawmaCustomerType: dataToSend.lawmaCustomerType === 'returning' ? 'Returning' : (dataToSend.lawmaCustomerType === 'new' ? 'New' : 'Returning')
                 };
 
                 const response = await api.post('/residents-management', payload);
@@ -554,7 +554,7 @@ const SignUpModal = ({ show, onClose }) => {
                         localGovernmentArea: String(b.lga || ''),
                         closestLandmark: b.closestLandmark,
                         state: "Lagos",
-                        lawmaCustomerType: b.lawmaCustomerType === 'existing' ? 'Returning' : (b.lawmaCustomerType === 'new' ? 'New' : 'Returning')
+                        lawmaCustomerType: b.lawmaCustomerType === 'returning' ? 'Returning' : (b.lawmaCustomerType === 'new' ? 'New' : 'Returning')
                     })),
                     password: dataToSend.password,
                     confirmPassword: dataToSend.confirmPassword
@@ -884,8 +884,8 @@ const SignUpModal = ({ show, onClose }) => {
                                                 onChange={handleChange}
                                                 className="mt-1 block w-full rounded-xl border border-zinc-300  focus:border-green-700 focus:ring-green-700 sm:text-sm p-3 h-14 bg-white"
                                             >
-                                                <option value="">Select existing or new</option>
-                                                <option value="existing">Existing</option>
+                                                <option value="">Select returning or new</option>
+                                                <option value="returning">Returning</option>
                                                 <option value="new">New</option>
                                             </select>
                                         </div>

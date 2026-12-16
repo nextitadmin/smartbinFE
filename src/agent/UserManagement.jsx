@@ -490,7 +490,7 @@ const UserManagement = () => {
                                                 className="w-full pl-10 pr-4 py-2 border border-zinc-300 rounded-xl focus:ring-green-500 focus:border-green-500"
                                             />
                                         </div>
-                                        <div className="flex items-center space-x-2">
+                                        <div className="flex flex-wrap items-center gap-2">
                                             {hasAnyActiveFilter && (
                                                 <button onClick={resetFilters} className="px-4 py-2 text-sm font-medium text-green-700 rounded-xl hover:bg-zinc-50 flex items-center gap-1">
                                                     Reset filter <span>&times;</span>

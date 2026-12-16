@@ -518,7 +518,7 @@ const Bills = () => {
             </div>
             {isActionModalOpen && (
                 <div className="fixed inset-0 z-50 flex items-start justify-end p-4 overflow-hidden">
-                    <div className="w-full max-w-md h-full bg-white rounded-lg shadow ">
+                    <div className="w-full max-w-md h-full bg-white rounded-lg shadow max-h-[90vh] overflow-y-auto">
                         <div className="flex items-center justify-between p-4 border-b border-zinc-200 ">
                             <h3 className="text-xl font-semibold text-zinc-900">
                                 Bill Actions

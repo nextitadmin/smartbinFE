@@ -142,7 +142,7 @@ const ReceiptPage = () => {
     return (
         <div>
 
-            <div className='flex justify-between w-full px-20'>
+            <div className='flex justify-between w-full px-4 sm:px-10 lg:px-20'>
 
 
                 <button

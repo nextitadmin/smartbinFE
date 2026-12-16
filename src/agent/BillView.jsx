@@ -237,7 +237,7 @@ const BillView = () => {
                         {/* Download Confirmation Modal */}
                         {showDownloadConfirmModal && (
                             <div className="fixed inset-0 flex items-center justify-center z-50 p-4" style={{ backgroundColor: 'rgba(75, 85, 99, 0.75)' /* gray-600 with 75% opacity */ }}>
-                                <div className="rounded-lg p-6 max-w-sm w-full shadow-xl" style={{ backgroundColor: '#FFFFFF' /* white */ }}>
+                                <div className="rounded-lg p-6 max-w-sm w-full shadow-xl max-h-[90vh] overflow-y-auto" style={{ backgroundColor: '#FFFFFF' /* white */ }}>
                                     <h3 className="text-lg font-semibold mb-4" style={{ color: '#111827' /* gray-900 */ }}>Confirm Download</h3>
                                     <p className="text-sm mb-6" style={{ color: '#374151' /* gray-700 */ }}>
                                         Are you sure you want to download this bill as a PDF?
@@ -265,7 +265,7 @@ const BillView = () => {
                         {/* Download Success Modal */}
                         {showDownloadSuccessModal && (
                             <div className="fixed inset-0 flex items-center justify-center z-50 p-4" style={{ backgroundColor: 'rgba(75, 85, 99, 0.75)' /* gray-600 with 75% opacity */ }}>
-                                <div className="rounded-lg p-6 max-w-xs w-full shadow-xl flex flex-col items-center" style={{ backgroundColor: '#FFFFFF' /* white */ }}>
+                                <div className="rounded-lg p-6 max-w-xs w-full shadow-xl flex flex-col items-center max-h-[90vh] overflow-y-auto" style={{ backgroundColor: '#FFFFFF' /* white */ }}>
                                     <CheckCircleIcon />
                                     <h3 className="text-lg font-semibold mt-3" style={{ color: '#111827' /* gray-900 */ }}>Download Successful!</h3>
                                     <p className="text-sm mt-2" style={{ color: '#374151' /* gray-700 */ }}>Your bill has been downloaded.</p>

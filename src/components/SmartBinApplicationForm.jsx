@@ -34,7 +34,8 @@ const SmartBinApplicationForm = ({ onClose, onSubmitSuccess }) => {
         lgas: [], // Will be populated by fetchLga
         lawmaCustomerTypes: ['New', 'Returning']
     });
-    const [smartBinAmount, setSmartbinAmount] = useState(100000);
+    // Fixed smart bin application fee
+    const smartBinAmount = 5000;
     const [debitType, setDebitType] = useState("");
     const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
     const [selectedPaymentMethod, setSelectedPaymentMethod] = useState('card');

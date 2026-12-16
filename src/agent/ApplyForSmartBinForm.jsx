@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { getPendingPayment, savePendingPayment, clearPendingPayment, extractPaymentReference } from '../utils/pendingApplicationPayment';
 import Sidebar from '../components/AgentSidebar';
 import Topbar from '../components/AgentTopBar';
 import { useNavigate } from 'react-router-dom';
@@ -138,7 +139,7 @@ const SmartBinApplication = () => {
         houseNo: '',
         flatNo: '',
         lga: '',
-        lawmaCustomerType: 'Existing',
+        lawmaCustomerType: 'Returning',
     };
     const [formData, setFormData] = useState(emptyForm);
     const [isDisabled, setIsDisabled] = useState(true);
@@ -147,7 +148,7 @@ const SmartBinApplication = () => {
     const [options, setOptions] = useState({
         buildingTypes: ['Duplex', 'Bungalow', 'Block of Flats', 'Terrace', 'Detached', 'Semi-Detached', 'Other'],
         lgas: [],
-        lawmaCustomerTypes: ['New', 'Existing'],
+        lawmaCustomerTypes: ['New', 'Returning'],
     });
 
     // ─── Notification auto-dismiss ─────────────────────────────────────────────
@@ -579,7 +580,7 @@ const SmartBinApplication = () => {
             lga: cust.localGovernmentArea || cust.lga || '',
             streetName: cust.address || cust.streetName || '',
             closestLandmark: cust.closestLandmark || '',
-            lawmaCustomerType: cust.lawmaCustomerType === 'Returning' ? 'Existing' : (cust.lawmaCustomerType === 'New' ? 'New' : 'Existing')
+            lawmaCustomerType: cust.lawmaCustomerType === 'Returning' ? 'Returning' : (cust.lawmaCustomerType === 'New' ? 'New' : 'Returning')
         }));
         setIsDisabled(false);
     };
@@ -649,6 +650,13 @@ const SmartBinApplication = () => {
         }
 
         setModal(false);
+        // A payment that went through for an application that then failed is reused, not charged again
+        const pending = getPendingPayment('agent');
+        if (pending) {
+            setNotification({ type: 'success', message: `Using your earlier payment (${pending.reference}). You won't be charged again.` });
+            handlePayment(pending);
+            return;
+        }
         setIsPaymentModalOpen(true);
     };
 
@@ -667,16 +675,19 @@ const SmartBinApplication = () => {
     const handlePayment = async (response) => {
         setIsPaymentModalOpen(false);
 
-        let ref, channel;
-        const amount = smartBinAmount;
+        const ref = extractPaymentReference(response);
+        const channel = response?.channel || selectedPaymentMethod;
+        const amount = response?.amount || smartBinAmount;
 
-        if (selectedPaymentMethod === 'wallet') {
-            ref = response.reference;
-            channel = 'wallet';
-        } else if (selectedPaymentMethod === 'card') {
-            ref = response?.data?.reference;
-            channel = 'card';
-        }
+        // Payment went through but the application couldn't be created: keep the payment for the next try
+        const keepPayment = (reason) => {
+            savePendingPayment('agent', { reference: ref, channel, amount });
+            setNotification({
+                type: 'error',
+                message: `Your payment (${ref}) went through, but the application was not created: ${reason}. Correct the details and submit again. You won't be charged again.`,
+            });
+            handleBack();
+        };
 
         if (!ref || !amount || !channel) {
             setNotification({ type: 'error', message: 'Payment response missing required fields' });
@@ -715,7 +726,7 @@ const SmartBinApplication = () => {
                     address: formData.streetName,
                     closestLandmark: formData.closestLandmark,
                     localGovernmentArea: String(formData.lga || ""),
-                    lawmaCustomerType: formData.lawmaCustomerType === 'Existing' ? 'Returning' : (formData.lawmaCustomerType === 'New' ? 'New' : 'Returning'),
+                    lawmaCustomerType: formData.lawmaCustomerType === 'Returning' ? 'Returning' : (formData.lawmaCustomerType === 'New' ? 'New' : 'Returning'),
                     binType: "smart",
                     buildingName: "",
                     ...idFields({ residentId: formData.customerName.value, agentId }),
@@ -743,7 +754,7 @@ const SmartBinApplication = () => {
                     address: formData.streetName,
                     closestLandmark: formData.closestLandmark,
                     localGovernmentArea: String(formData.lga || ""),
-                    lawmaCustomerType: formData.lawmaCustomerType === 'Existing' ? 'Returning' : (formData.lawmaCustomerType === 'New' ? 'New' : 'Returning'),
+                    lawmaCustomerType: formData.lawmaCustomerType === 'Returning' ? 'Returning' : (formData.lawmaCustomerType === 'New' ? 'New' : 'Returning'),
                     binType: "smart",
                     buildingName: formData.customerName.businessName || formData.customerName.text || "",
                     ...idFields({ corporateId: formData.customerName.value, agentId }),
@@ -758,16 +769,15 @@ const SmartBinApplication = () => {
             const isSuccess = data?.success || data?.succeeded || false;
 
             if (isSuccess) {
-                setNotification({ type: 'success', message: 'Submitted successfully!' });
+                clearPendingPayment('agent');
+                setNotification({ type: 'success', message: 'Payment successful. Application submitted!' });
                 fetchData(); // refresh the table
             } else {
-                setNotification({ type: 'error', message: data.message || 'Error submitting' });
-                handleBack();
+                keepPayment([].concat(data?.message || 'unknown error').join(', '));
             }
         } catch (error) {
             console.error('Error submitting application:', error);
-            setNotification({ type: 'error', message: 'Error submitting' });
-            handleBack();
+            keepPayment([].concat(error.response?.data?.message || error.message || 'server error').join(', '));
         }
     };
 
@@ -781,8 +791,8 @@ const SmartBinApplication = () => {
             if (data.success || data.succeeded) {
                 const parts = (data.message || '').split('|');
                 const successRef = parts.length > 1 ? parts[1] : (data.data?.transactionReference || parts[0] || String(Date.now()));
+                // handlePayment reports the outcome; don't overwrite a failed submission with "Payment successful"
                 await handlePayment({ reference: successRef, channel: 'wallet' });
-                setNotification({ type: 'success', message: 'Payment successful!' });
             } else {
                 setNotification({ type: 'error', message: data.message || 'Error processing wallet payment' });
             }

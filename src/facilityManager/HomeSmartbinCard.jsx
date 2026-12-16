@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, } from 'react';
+import { getPendingPayment, savePendingPayment, clearPendingPayment, extractPaymentReference, extractFacilities, facilityIdOf } from '../utils/pendingApplicationPayment';
 import Sidebar from '../components/FacilityMgrSideBar';
 import Topbar from '../components/FacilityMgrTopBar';
 import { NavLink, useNavigate } from 'react-router-dom';
@@ -59,9 +60,9 @@ const SmartBinTableCard = () => {
     const FacilityMgr = useFacilityMgrStore.getState().facilityMgrInfo;
     const [isCustomerOpen, setIsCustomerOpen] = useState(false);
     const [isCustomerListOpen, setIsCustomerListOpen] = useState(false);
-    const [customerNameList, setCustomerNameList] = useState([]);
 
-    const [smartBinAmount, setSmartbinAmount] = useState(0);// Amount for the smart bin application
+    // Fixed smart bin application fee (was the wallet balance / amountToDebit from GET /wallets)
+    const smartBinAmount = 5000;
     const [facilityId, setFacilityId] = useState('');
     const [debitType, setDebitType] = useState("");
     const [currentDataId, setCurrentDataId] = useState("");
@@ -92,15 +93,17 @@ const SmartBinTableCard = () => {
                 const newData = list.map((item, index) => ({
                     id: item.id || item._id,
                     sn: index + 1 + (currentPage - 1) * itemsPerPage,
-                    orderId: item.orderID || item.orderId || '',
+                    orderId: item.orderID || item.orderId || item.binId || item.transactionReference || '',
                     date: (item.requestDate || item.createdAt || '').slice(0, 10),
-                    address: item.residentDetails || item.address || '-',
+                    address: item.residentDetails || [item.flatNumber && `Flat ${item.flatNumber}`, item.buildingName && item.buildingName !== item.address?.split(' ')[0] ? item.buildingName : '', item.address].filter(Boolean).join(', ') || '-',
                     status: item.statusName || item.status || 'Pending',
                     deliveredDate: item.deliveredDate,
                     deliveredBy: item.deliveredBy,
                     approvedDate: item.approvedDate,
-                    customerName: item.residentFullName || item.customerName || '',
+                    customerName: item.residentFullName || item.customerName || item.tenantName || item.email || '',
                     customerType: item.customerType || 'Resident',
+                    phoneNo: item.phone || item.phoneNumber || item.phoneNo || '-',
+                    emailAddress: item.email || item.emailAddress || '-',
                 }));
                 setApplications(newData);
                 setTotalPages(data.data.totalPages || data.meta?.paging?.pages || 0);
@@ -241,49 +244,22 @@ const SmartBinTableCard = () => {
         houseNo: '',
         flatNo: '',
         lga: '',
-        lawmaCustomerType: 'Existing',
+        lawmaCustomerType: 'Returning',
 
 
     });
 
-    const fetchCustomerDetails = async () => {
-        try {
-            const { data } = await api.get(`/FacilityMgr/fetch-customer-address?customerType=${formData.customerType}&customerId=${formData.customerName.value}`);
-            if (data.succeded) {
-                setFormData({
-                    ...formData,
-                    streetName: data.data.address,
-                    closestLandmark: data.data.closestLandMark,
-                    email: data.data.emailAddress,
-                    phoneNo: data.data.phoneNo,
-                    payerId: data.data.payerId,
-                    buildingType: data.data.buildingType,
-                    houseNo: data.data.houseNo,
-                    flatNo: data.data.flatNo,
-                    lga: data.data.lga,
-                    lawmaCustomerType: data.data.lawmaCustomerType
-                });
-            }
-        } catch (error) {
-            console.log("Error fetching customer details", error)
-        }
-    }
+    // Removed: GET /FacilityMgr/fetch-customer-address (route doesn't exist on the backend; it ran on load with empty params)
 
     // );
     const [isDisabled, setIsDisabled] = useState(true);
     const [selfRequest, setSelfRequest] = useState(true);
     // --- Options for Select Dropdowns ---
 
-    useEffect(() => {
-        if (selfRequest) {
-            fetchCustomerDetails();
-        }
-    }, [formData.customerName.value, formData.customerType])
-
     const [options, setOptions] = useState({
         buildingTypes: ['Duplex', 'Bungalow', 'Block of Flats', 'Terrace', 'Detached', 'Semi-Detached', 'Other'],
         lgas: [],
-        lawmaCustomerTypes: ['New', 'Existing']
+        lawmaCustomerTypes: ['New', 'Returning']
     });
 
     // --- Handle Input Changes ---
@@ -304,22 +280,7 @@ const SmartBinTableCard = () => {
         }));
     };
 
-    const fetchCustomerNameList = async () => {
-        const isResident = formData.customerType === 'Resident';
-        const isCorporate = formData.customerType === 'Corporate';
-        try {
-            const { data } = await api.get(`/Facility-managers/fetch-customer-name?resident=${isResident}&corporate=${isCorporate}`);
-            if (data.succeded) {
-                setCustomerNameList(data.data);
-            }
-        } catch (error) {
-            console.log("Error fetching customer name list", error);
-        }
-    }
-
-    useEffect(() => {
-        fetchCustomerNameList();
-    }, [formData.customerType])
+    // Removed: GET /Facility-managers/fetch-customer-name (not in the API spec; its result was never displayed)
     const fetchLga = async () => {
         try {
             const { data } = await api.get("/utility/get-lgas");
@@ -337,10 +298,9 @@ const SmartBinTableCard = () => {
     const fetchFacilities = async () => {
         try {
             const { data } = await api.get('/facilities');
-            const list = data.data?.facilities || data.facilities || [];
-            if (list.length > 0) {
-                setFacilityId(list[0]._id || list[0].id || '');
-            }
+            const id = extractFacilities(data).map(facilityIdOf).find(Boolean) || '';
+            setFacilityId(id);
+            return id;
         } catch (error) {
             console.error("Error fetching facilities:", error);
         }
@@ -365,7 +325,7 @@ const SmartBinTableCard = () => {
             lga: '',
             closestLandmark: '',
             streetName: '', // For the main street address
-            lawmaCustomerType: 'Existing',
+            lawmaCustomerType: 'Returning',
 
 
         })
@@ -396,7 +356,7 @@ const SmartBinTableCard = () => {
             flatNo: '',
             streetName: '',
             lga: '',
-            lawmaCustomerType: 'Existing',
+            lawmaCustomerType: 'Returning',
             locateMe: false,
             locationLatitude: "37.7749",
             locationLongitude: "-122.4194",
@@ -493,7 +453,7 @@ const SmartBinTableCard = () => {
     };
 
 
-    const submitApplication = (e) => {
+    const submitApplication = async (e) => {
         e.preventDefault();
         
         if (!selfRequest && !formData.customerName?.value) {
@@ -521,8 +481,22 @@ const SmartBinTableCard = () => {
             return;
         }
 
-        console.log("Form Submitted:", formData);
+        // Checked before payment: the application can't be created without a real facility
+        // The list may not have loaded yet when the form opened, so look it up again before giving up
+        const currentFacilityId = facilityId || await fetchFacilities();
+        if (!currentFacilityId) {
+            setNotification({ type: 'error', message: 'No facility found for your account. Add a facility before applying for a smart bin.' });
+            return;
+        }
+
         setModal(false);
+        // A payment that went through for an application that then failed is reused, not charged again
+        const pending = getPendingPayment('facilitymgr');
+        if (pending) {
+            setNotification({ type: 'success', message: `Using your earlier payment (${pending.reference}). You won't be charged again.` });
+            handlePayment({ ...pending, facilityId: currentFacilityId });
+            return;
+        }
         openModal('payment');
     };
 
@@ -547,10 +521,8 @@ const SmartBinTableCard = () => {
             console.log("Response from fetch-amount:", response);
             const data = response.data?.data;
             if (response.data?.success && data) {
-                setSmartbinAmount(data.balance ?? data.amountToDebit);
                 setDebitType(data.debitType || data.status || 'standard');
                 console.log(data.status || data.debitType, " debit type");
-                console.log("Smart bin amount fetched:", data.balance ?? data.amountToDebit);
             } else {
                 console.error("Failed to fetch smart bin amount:", response.data?.message || 'Unknown error');
             }
@@ -568,23 +540,21 @@ const SmartBinTableCard = () => {
 
     const handlePayment = async (response) => {
         closeModal('payment');
-        let ref, channel;
-        let amount = smartBinAmount
+        const ref = extractPaymentReference(response);
+        const channel = response?.channel || selectedPaymentMethod;
+        const amount = response?.amount || smartBinAmount;
 
-        if (selectedPaymentMethod === 'wallet') {
-            ref = response.reference;
-            channel = "wallet";
+        // Payment went through but the application couldn't be created: keep the payment for the next try
+        const keepPayment = (reason) => {
+            savePendingPayment('facilitymgr', { reference: ref, channel, amount });
+            setNotification({
+                type: 'error',
+                message: `Your payment (${ref}) went through, but the application was not created: ${reason}. Correct the details and submit again. You won't be charged again.`,
+            });
+            handleBack();
+        };
 
-        }
-
-
-
-        else if (selectedPaymentMethod === 'card') {
-            ref = response.data.reference;
-            channel = "card";
-        }
-        console.log("Payment response:", response);
-        if (ref !== '' && amount !== '' && channel !== '') {
+        if (ref && amount && channel) {
             try {
                 const payload = {
                     tenantName: formData.customerName?.text || formData.customerName?.value || 'Self',
@@ -592,7 +562,7 @@ const SmartBinTableCard = () => {
                     email: formData.email,
                     phone: formData.phoneNo,
                     payerId: formData.payerId,
-                    lawmaCustomerType: formData.lawmaCustomerType || 'Existing',
+                    lawmaCustomerType: formData.lawmaCustomerType || 'Returning',
                     closestLandmark: formData.closestLandmark,
                     buildingName: formData.houseNo || formData.streetName || '',
                     buildingType: formData.buildingType,
@@ -600,23 +570,23 @@ const SmartBinTableCard = () => {
                     localGovernmentArea: formData.lga,
                     address: formData.streetName,
                     receiptId: ref,
-                    facilityId: facilityId || '64f8b6d82f2e4c4b1c7e92a1',
+                    facilityId: response?.facilityId || facilityId,
                     transactionReference: ref
                 };
-                console.log("Submitting FM application with payload:", payload);
                 const { data } = await api.post("/facility-managers/smart-bin/applications", payload);
                 if (data.success || data.succeeded) {
-                    setNotification({ type: 'success', message: 'Submitted successfully!' });
+                    clearPendingPayment('facilitymgr');
+                    setNotification({ type: 'success', message: 'Payment successful. Application submitted!' });
                     closeModal('payment');
+                    fetchData();
                 }
                 else {
                     console.error("Error submitting application:", data.message);
-                    setNotification({ type: 'error', message: data.message || "Error submitting" });
-                    handleBack();
+                    keepPayment([].concat(data?.message || 'unknown error').join(', '));
                 }
             } catch (error) {
-                setNotification({ type: 'error', message: "Error submitting" });
                 console.log(error);
+                keepPayment([].concat(error.response?.data?.message || error.message || 'server error').join(', '));
             }
         } else {
             console.error("Payment response missing required fields");
@@ -649,12 +619,12 @@ const SmartBinTableCard = () => {
                 if (successMessage.length > 1) {
                     successRef = successMessage[1];
                 }
+                // Never lose a successful charge for want of a reference
+                successRef = successRef || data.data?.reference || data.data?.transactionReference || `WALLET-${Date.now()}`;
 
 
-                await handlePayment({ reference: successRef, channel: "wallet" }).finally(() => {
-                    console.log("Payment with wallet completed");
-                });// Return the response for further processing
-                setNotification({ type: 'success', message: 'Payment successful!' });
+                // handlePayment reports the outcome; don't overwrite a failed submission with "Payment successful"
+                await handlePayment({ reference: successRef, channel: "wallet" });
 
             } else {
                 console.error("Wallet payment failed:", data.message);
