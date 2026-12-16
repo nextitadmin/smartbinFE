@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import api from '../api/axiosConfig';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import Sidebar from '../components/AgentSidebar';
 import Topbar from '../components/AgentTopBar';
 import { exportToCSV } from '../utils/exportHelper';
@@ -15,6 +15,8 @@ const descriptions = {
 function AppManager() {
 
     const navigate = useNavigate();
+    // The application row from the applications table (set by Track application), used as a fallback
+    const listRow = useLocation().state?.application || {};
     const [currentId, setCurrentId] = useState("");
     const [orderDetails, setOrderDetails] = useState({})
 
@@ -35,41 +37,59 @@ function AppManager() {
     }, [currentId]);
 
     const fetchData = async () => {
+        // Turn timeline events (from status-timeline or the application's applicationHistory) into display rows
+        const toTrackInfos = (events) =>
+            (Array.isArray(events) ? events : []).map((event, index, arr) => ({
+                statusName: event.statusName || event.status || 'PENDING',
+                date: event.date || event.timestamp || event.createdAt || '',
+                description: event.description || '',
+                isCurrent: index === arr.length - 1,
+                isCompleted: (event.statusName || event.status || '').toLowerCase() === 'delivered'
+            }));
+
         try {
             const appResponse = await api.get(`/smartbin-applications/${currentId}`);
             let appData = {};
-            let orderId = '';
             if (appResponse.data.success || appResponse.data.succeeded) {
-                appData = appResponse.data.data || {};
-                orderId = appData.orderID || appData.orderId;
+                appData = appResponse.data.data?.data || appResponse.data.data || {};
             }
 
-            if (!orderId) {
-                console.error("No orderId found for application", currentId);
-                return;
-            }
+            // Newer applications have no orderID; their order reference is transactionReference
+            const orderId = appData.orderID || appData.orderId || appData.transactionReference || '';
 
-            const { data } = await api.get(`/smartbin-applications/${orderId}/status-timeline`);
-            
-            if (data.success || data.succeeded || Array.isArray(data.data) || Array.isArray(data)) {
-                const rawTimeline = data.data?.trackInfos || data.data?.timeline || data.data || [];
-                const timelineArray = Array.isArray(rawTimeline) ? rawTimeline : [];
+            // The customer may be a plain name, a populated resident/corporate/user object, or first + last names
+            const personName = (p) =>
+                p && typeof p === 'object'
+                    ? p.fullName || p.name || p.businessName ||
+                      [p.firstName, p.lastName || p.surname].filter(Boolean).join(' ')
+                    : '';
+            const details = {
+                orderID: orderId || listRow.orderId || currentId,
+                processDate: appData.requestDate || appData.createdAt || listRow.date || '',
+                customerName:
+                    appData.residentFullName || appData.customerName || appData.businessName ||
+                    personName(appData.residentId) || personName(appData.corporateId) ||
+                    personName(appData.resident) || personName(appData.corporate) ||
+                    personName(appData.userId) || personName(appData.user) ||
+                    [appData.firstName, appData.surname].filter(Boolean).join(' ') ||
+                    listRow.customerName || '',
+                customerAddress: appData.residentDetails || appData.address || appData.streetName || listRow.address || '',
+                // Show the application's own history until (or unless) the timeline endpoint answers
+                trackInfos: toTrackInfos(appData.applicationHistory),
+            };
+            setOrderDetails(details);
 
-                const enhancedTrackingInfos = timelineArray.map((event, index, arr) => ({
-                    statusName: event.statusName || event.status || 'PENDING',
-                    date: event.date || event.timestamp || event.createdAt || '',
-                    description: event.description || '',
-                    isCurrent: index === arr.length - 1,
-                    isCompleted: (event.statusName || event.status || '').toLowerCase() === 'delivered'
-                }));
+            if (!orderId) return;
 
-                setOrderDetails({
-                    orderID: orderId,
-                    processDate: appData.requestDate || appData.createdAt || '',
-                    customerName: appData.residentFullName || appData.customerName || '',
-                    customerAddress: appData.residentDetails || appData.address || '',
-                    trackInfos: enhancedTrackingInfos
-                });
+            try {
+                const { data } = await api.get(`/smartbin-applications/${orderId}/status-timeline`);
+                if (data.success || data.succeeded || Array.isArray(data.data) || Array.isArray(data)) {
+                    const rawTimeline = data.data?.trackInfos || data.data?.timeline || data.data || data;
+                    const timeline = toTrackInfos(rawTimeline);
+                    if (timeline.length) setOrderDetails({ ...details, trackInfos: timeline });
+                }
+            } catch (timelineError) {
+                console.error("Error fetching status timeline; showing application history instead", timelineError);
             }
         } catch (error) {
             console.log("error", error);

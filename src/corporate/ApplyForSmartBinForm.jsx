@@ -26,6 +26,8 @@ const SmartBinApplication = () => {
 
     const [rowActionModal, setRowActionModal] = useState(false);
     const [currentDataId, setCurrentDataId] = useState("");
+    // transactionReference of an application created just now (it isn't in the list until fetchData finishes)
+    const newApplicationRef = useRef(null);
     const [viewApplicationModal, setViewApplicationModal] = useState(false);
     const [totalItems, setTotalItems] = useState(0);
     const [totalPages, setTotalPages] = useState(0);
@@ -679,6 +681,10 @@ const SmartBinApplication = () => {
     // Handler called by the SmartBinApplicationForm when submission is successful
     const handleApplicationSubmitSuccess = (submittedApplicationData) => {
         console.log("Parent received successful submission:", submittedApplicationData);
+        // Remember which application the payment modal is for, so the wallet charge can carry its reference
+        const created = submittedApplicationData || {};
+        if (created._id || created.id) setCurrentDataId(created._id || created.id);
+        newApplicationRef.current = created.transactionReference || null;
         // Show success notification
         setNotification({ type: 'success', message: 'Smart Bin application submitted successfully!' });
         // Refresh the list of applications to show the new one
@@ -885,12 +891,22 @@ const SmartBinApplication = () => {
 
     // handleBack removed as it's now handled by the button directly
 
+    // The application being paid for: its transactionReference is what the status pages match payments on
+    const getPaymentReference = () => {
+        const app = applications.find((a) => a.id === currentDataId);
+        return app?.transactionReference || newApplicationRef.current || null;
+    };
+
     const handlePaymentWithWallet = async () => {
         try {
+            const applicationRef = getPaymentReference();
+            if (!applicationRef) {
+                console.warn("No application reference found for wallet payment; the payment will not be linked to an application.");
+            }
+            // reference ties this debit to the application (TopUpWalletDto: { amount, reference })
             const response = await api.post("/wallets/charge", {
-
                 amount: pickUpAmount,
-
+                ...(applicationRef ? { reference: applicationRef } : {}),
             });
             const data = response.data;
             console.log("Response from debit-wallet:", data);
@@ -898,7 +914,7 @@ const SmartBinApplication = () => {
                 console.log("Wallet payment successful:", data.success, "and message:", data.message);
 
                 // Extract reference from response message or use a default
-                let successRef = data.reference || data.data?.reference;
+                let successRef = data.reference || data.data?.reference || applicationRef;
 
                 // If no reference in response, try to extract from message
                 if (!successRef && data.message) {

@@ -7,6 +7,12 @@ export default function Login() {
     const [showPassword, setShowPassword] = useState(false);
     const [notification, setNotification] = useState(null);
     const [startLogin, setStartLogin] = useState(false);
+    // Error shown as text under the Login button; the pop-up disappears, this stays until the user edits or retries
+    const [loginError, setLoginError] = useState("");
+    useEffect(() => {
+        if (notification?.type === "error") setLoginError(notification.message);
+        else if (notification?.type === "success") setLoginError("");
+    }, [notification]);
     const navigate = useNavigate();
     const location = useLocation();
 
@@ -33,6 +39,7 @@ export default function Login() {
 
 
     const handleChange = (e) => {
+        setLoginError("");
         setForm({
             ...form,
             [e.target.name]: e.target.value,
@@ -68,6 +75,7 @@ export default function Login() {
     const handleSubmit = async (e) => {
         e.preventDefault();
         setNotification(null);
+        setLoginError("");
 
         // Validate Email Presence
         if (!form.email.trim()) {
@@ -125,9 +133,12 @@ export default function Login() {
             }
         } catch (error) {
             setStartLogin(false);
+            // No response means the request never reached the server (offline, CORS, server down)
             setNotification({
                 type: "error",
-                message: error.response?.data?.message || "Wrong email or password",
+                message: error.response
+                    ? error.response.data?.message || "Wrong email or password"
+                    : "Could not reach the server. Check your connection and try again.",
             });
             console.error("Error during login", error);
         }
@@ -300,6 +311,12 @@ export default function Login() {
                         >
                             {startLogin ? "Logging in..." : "Login"}
                         </button>
+
+                        {loginError && (
+                            <p role="alert" className="-mt-2 mb-4 text-sm text-red-600">
+                                {loginError}
+                            </p>
+                        )}
 
                         {/* Forgot password */}
                         <NavLink to="/resetpassword">

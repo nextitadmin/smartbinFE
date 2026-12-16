@@ -10,6 +10,12 @@ export default function ChangePassword() {
   const [password, setPassword] = useState("");
   const [cPassword, setCPassword] = useState("");
   const [notification, setNotification] = useState(null);
+  // Error shown as text under the form; the notification pop-up disappears, this stays until the user edits or retries
+  const [formError, setFormError] = useState("");
+  useEffect(() => {
+    if (notification?.type === "error") setFormError(notification.message);
+    else if (notification?.type === "success") setFormError("");
+  }, [notification]);
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -34,6 +40,7 @@ export default function ChangePassword() {
   }, [notification]);
 
   const handleSubmit = async (e) => {
+    setFormError("");
     e.preventDefault();
     console.log("Submitting password change for user type:", userType);
     
@@ -69,7 +76,7 @@ export default function ChangePassword() {
     
 
     if (!url || !passwordField) {
-      setNotification({ type: "error", message: data.data?.message || "Missing required data." });
+      setNotification({ type: "error", message: "Missing required data. Please restart the password reset." });
       return;
     }
 
@@ -171,7 +178,7 @@ export default function ChangePassword() {
                 type={showPassword ? "text" : "password"}
                 name="password"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(e) => { setPassword(e.target.value); setFormError(""); }}
                 className="w-full border border-zinc-300 rounded-xl px-4 py-3 pr-10 bg-white focus:outline-none focus:ring-2 focus:ring-green-600"
                 placeholder="Password"
               />
@@ -203,7 +210,7 @@ export default function ChangePassword() {
                 type={showConfirmPassword ? "text" : "password"}
                 name="cpassword"
                 value={cPassword}
-                onChange={(e) => setCPassword(e.target.value)}
+                onChange={(e) => { setCPassword(e.target.value); setFormError(""); }}
                 className="w-full border border-zinc-300 rounded-xl px-4 py-3 pr-10 bg-white focus:outline-none focus:ring-2 focus:ring-green-600"
                 placeholder="Confirm Password"
               />
@@ -235,6 +242,12 @@ export default function ChangePassword() {
             >
               Submit
             </button>
+
+            {formError && (
+              <p role="alert" className="mt-3 text-sm text-red-600">
+                {formError}
+              </p>
+            )}
           </form>
         </div>
       </div>

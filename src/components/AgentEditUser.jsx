@@ -554,18 +554,20 @@ const EditUserModal = ({ show, onClose, devMode = false, userType, userId }) => 
     if (!show) return null;
 
     return (
-        <div className="fixed inset-0 bg-white flex items-center justify-center p-4 z-40 font-inter overflow-y-auto">
-            <div className="bg-white rounded-lg w-full max-w-5xl overflow-hidden flex flex-col transform transition-all sm:my-8 sm:align-middle sm:w-full md:ml-[15%] max-h-[90vh]">
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-40 font-inter overflow-hidden">
+            {/* Centred, viewport-sized dialog: only the form body scrolls, and only vertically.
+            (Previously a w-full panel shifted right by md:ml-[15%] overflowed the screen sideways.) */}
+            <div className="bg-white rounded-2xl shadow-xl w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
                 {/* Modal Header */}
-                <div className="px-6 py-5 flex justify-between items-center">
+                <div className="px-6 py-5 flex justify-between items-center border-b border-zinc-200 shrink-0">
                     <h2 className="text-2xl text-zinc-900">Edit User</h2>
                     <button onClick={onClose} className="text-zinc-400 hover:text-zinc-600">
                         <XMarkIcon className="w-7 h-7" />
                     </button>
                 </div>
                 {/* Scrollable Form Container */}
-                <div className="flex-1 overflow-y-auto px-6 py-4">
-                    <form onSubmit={handleSubmit} className="p-6 space-y-6">
+                <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-4 sm:px-6 py-4">
+                    <form onSubmit={handleSubmit} className="space-y-6 min-w-0">
                         {/* Customer Type */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div>

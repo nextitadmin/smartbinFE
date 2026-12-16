@@ -336,6 +336,57 @@ const SignUpModal = ({ show, onClose }) => {
     const [lgas, setLgas] = useState([]);
     const [loadingLgas, setLoadingLgas] = useState(false);
     const [lgaError, setLgaError] = useState(null);
+    // Payer ID lookup: idle | loading | found | notFound | error
+    const [payerLookup, setPayerLookup] = useState('idle');
+
+    // Look the payer up (GET /payer/{payerId}) once the agent stops typing, and fill in the resident's details
+    useEffect(() => {
+        const payerId = userData.payerId.trim();
+        if (userData.customerType !== 'resident' || payerId.length < 3) {
+            setPayerLookup('idle');
+            return;
+        }
+        let active = true;
+        const timer = setTimeout(async () => {
+            setPayerLookup('loading');
+            try {
+                const { data } = await api.get(`/payer/${encodeURIComponent(payerId)}`);
+                if (!active) return;
+                const payer = data?.data?.payer || data?.data || {};
+                if (!(data?.success || data?.succeeded) || !payer || typeof payer !== 'object') {
+                    setPayerLookup('notFound');
+                    return;
+                }
+                // Only overwrite fields the payer record actually has
+                const pick = (...vals) => vals.find((v) => v !== undefined && v !== null && String(v).trim() !== '');
+                const found = {
+                    firstName: pick(payer.firstName, payer.firstname),
+                    lastName: pick(payer.lastName, payer.lastname, payer.surname),
+                    email: pick(payer.email, payer.emailAddress),
+                    phoneNo: pick(payer.phoneNumber, payer.phoneNo, payer.phone),
+                    address: pick(payer.address, payer.streetName),
+                    houseNo: pick(payer.houseNumber, payer.houseNo),
+                    closestLandmark: pick(payer.closestLandmark),
+                };
+                setUserData((prev) => {
+                    const next = { ...prev };
+                    Object.entries(found).forEach(([key, value]) => {
+                        if (value !== undefined) next[key] = String(value);
+                    });
+                    return next;
+                });
+                setPayerLookup('found');
+            } catch (error) {
+                if (!active) return;
+                console.error('Error looking up payer:', error);
+                setPayerLookup(error?.response?.status === 404 ? 'notFound' : 'error');
+            }
+        }, 600);
+        return () => {
+            active = false;
+            clearTimeout(timer);
+        };
+    }, [userData.payerId, userData.customerType]);
 
 
     // Handle input changes for main user data
@@ -563,11 +614,12 @@ const SignUpModal = ({ show, onClose }) => {
     if (!show) return null;
 
     return (
-        <div className="fixed inset-0 bg-white flex items-center justify-center p-4 z-40 font-inter overflow-y-auto">
-            <div className="bg-white rounded-lg w-full max-w-5xl overflow-hidden flex flex-col transform transition-all sm:my-8 sm:align-middle sm:w-full md:ml-[15%] max-h-[90vh]">
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-40 font-inter overflow-hidden">
+            {/* Centred, viewport-sized dialog: only the form body scrolls, and only vertically */}
+            <div className="bg-white rounded-2xl shadow-xl w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
 
                 {/* Modal Header */}
-                <div className="px-6 py-5  flex justify-between items-center">
+                <div className="px-6 py-5 flex justify-between items-center border-b border-zinc-200 shrink-0">
                     <h2 className="text-2xl text-zinc-900">Sign up new users</h2>
                     <button onClick={onClose} className="text-zinc-400 hover:text-zinc-600">
                         <XMarkIcon className="w-7 h-7" />
@@ -575,8 +627,8 @@ const SignUpModal = ({ show, onClose }) => {
                 </div>
 
                 {/* Scrollable Form Container */}
-                <div className="flex-1 overflow-y-auto px-6 py-4">
-                    <form onSubmit={handleSubmit} className="p-6 space-y-6">
+                <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-4 sm:px-6 py-4">
+                    <form onSubmit={handleSubmit} className="space-y-6 min-w-0">
                         {/* Customer Type and Payer ID / Business Name */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div>
@@ -606,6 +658,18 @@ const SignUpModal = ({ show, onClose }) => {
                                         placeholder="Payer ID"
                                         className="mt-1 block w-full rounded-xl border border-zinc-300  focus:border-green-700 focus:ring-green-700 sm:text-sm p-3 h-14"
                                     />
+                                    {payerLookup === 'loading' && (
+                                        <p className="mt-1 text-xs text-zinc-500">Looking up payer…</p>
+                                    )}
+                                    {payerLookup === 'found' && (
+                                        <p className="mt-1 text-xs text-green-700">Payer found. Their details have been filled in below; check them before saving.</p>
+                                    )}
+                                    {payerLookup === 'notFound' && (
+                                        <p className="mt-1 text-xs text-red-600">No payer found with this ID. Fill in the details manually.</p>
+                                    )}
+                                    {payerLookup === 'error' && (
+                                        <p className="mt-1 text-xs text-red-600">Couldn't look up this Payer ID. Fill in the details manually.</p>
+                                    )}
                                 </div>
                             )}
                             {userData.customerType === 'corporate' && (
