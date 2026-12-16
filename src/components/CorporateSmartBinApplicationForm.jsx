@@ -236,7 +236,9 @@ const SmartBinApplicationForm = ({ onClose, onSubmitSuccess }) => {
         api.post('/corporates/smart-bin/applications', payload)
             .then(response => {
                 console.log("Application submitted successfully:", response.data);
-                onSubmitSuccess(); // Notify parent component of success
+                // Pass the created application up so the parent can link the payment to it
+                const created = response.data?.data?.data || response.data?.data || response.data;
+                onSubmitSuccess(created); // Notify parent component of success
             })
             .catch(error => {
                 console.error("Submission failed:", error);

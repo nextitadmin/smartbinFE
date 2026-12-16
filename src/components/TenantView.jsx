@@ -93,7 +93,7 @@ const TenantDetailsSideBar = ({ tenantId, isOpen, onClose }) => {
                 lastName: 'Adetunji',
                 email: 'jacobtunji@gmail.com',
                 phone: '+23481382913',
-                lawmaType: 'Existing',
+                lawmaType: 'Returning',
                 binType: 'Smart Bin',
                 binId: '#123456',
                 binStatus: 'Assigned',
@@ -176,7 +176,7 @@ const TenantDetailsSideBar = ({ tenantId, isOpen, onClose }) => {
 
                                 {tenantData && !isLoading && (
                                     <div className="space-y-8">
-                                        <div className="grid grid-cols-2 gap-x-6 gap-y-6">
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-6">
                                             <DetailItem label="Date added" value={tenantData.dateAdded} />
                                             <DetailItem label="Payer ID" value={tenantData.payerId} />
                                             <DetailItem label="First Name" value={tenantData.firstName} />

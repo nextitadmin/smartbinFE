@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { getPendingPayment, savePendingPayment, clearPendingPayment, extractPaymentReference } from '../utils/pendingApplicationPayment';
 import Sidebar from '../components/AgentSidebar';
 import Topbar from '../components/AgentTopBar';
 import { useNavigate } from 'react-router-dom';
@@ -57,6 +58,28 @@ const CUSTOMER_TYPES = ['Resident', 'Corporate'];
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
+
+// Map an application from GET /smartbin-applications (or /{id}) onto the table/details fields.
+// Newer responses use customerName/_id/transactionReference/createdAt; older ones residentFullName/id/orderID/requestDate.
+const toApplicationRow = (item = {}) => {
+    const history = Array.isArray(item.applicationHistory) ? item.applicationHistory : [];
+    return {
+        id: item._id || item.id,
+        orderId: item.orderID ?? item.orderId ?? item.transactionReference ?? '',
+        date: (item.requestDate ?? item.createdAt ?? item.date ?? '').slice(0, 10),
+        address: item.residentDetails ?? item.address ?? item.streetName ?? '',
+        status: item.statusName ?? history[history.length - 1]?.status ?? item.status ?? '',
+        deliveredDate: item.deliveredDate ?? '',
+        deliveredBy: item.deliveredBy ?? '',
+        approvedDate: item.approvedDate ?? '',
+        customerName: item.residentFullName ?? item.customerName ??
+            ([item.firstName, item.surname].filter(Boolean).join(' ') || ''),
+        customerType: item.customerType ?? '',
+        paymentStatus: item.payment?.status ?? item.paymentStatus ?? '',
+        amount: item.payment?.amount ?? item.amount ?? '',
+    };
+};
+
 const SmartBinApplication = () => {
     const navigate = useNavigate();
     const Agent = useAgentStore.getState().agentInfo;
@@ -91,7 +114,9 @@ const SmartBinApplication = () => {
     const [notification, setNotification] = useState(null);
 
     // ── Payment ──
-    const [smartBinAmount, setSmartBinAmount] = useState(0);
+    // Fixed smart bin application fee (no longer taken from /agents/wallets amountToDebit)
+    const SMART_BIN_AMOUNT = 5000;
+    const smartBinAmount = SMART_BIN_AMOUNT;
     const [debitType, setDebitType] = useState('');
     const [selectedPaymentMethod, setSelectedPaymentMethod] = useState('card');
     const paymentOptions = [{ id: 'card', text: 'Pay by card/bank/transfer', icon: AlatIcon }];
@@ -114,7 +139,7 @@ const SmartBinApplication = () => {
         houseNo: '',
         flatNo: '',
         lga: '',
-        lawmaCustomerType: 'Existing',
+        lawmaCustomerType: 'Returning',
     };
     const [formData, setFormData] = useState(emptyForm);
     const [isDisabled, setIsDisabled] = useState(true);
@@ -123,7 +148,7 @@ const SmartBinApplication = () => {
     const [options, setOptions] = useState({
         buildingTypes: ['Duplex', 'Bungalow', 'Block of Flats', 'Terrace', 'Detached', 'Semi-Detached', 'Other'],
         lgas: [],
-        lawmaCustomerTypes: ['New', 'Existing'],
+        lawmaCustomerTypes: ['New', 'Returning'],
     });
 
     // ─── Notification auto-dismiss ─────────────────────────────────────────────
@@ -150,17 +175,8 @@ const SmartBinApplication = () => {
 
             if (data.success) {
                 const rows = (data.data ?? []).map((item, index) => ({
-                    id: item.id,
+                    ...toApplicationRow(item),
                     sn: index + 1 + (currentPage - 1) * itemsPerPage,
-                    orderId: item.orderID ?? '',
-                    date: item.requestDate?.slice(0, 10) ?? '',
-                    address: item.residentDetails ?? '',
-                    status: item.statusName ?? '',
-                    deliveredDate: item.deliveredDate ?? '',
-                    deliveredBy: item.deliveredBy ?? '',
-                    approvedDate: item.approvedDate ?? '',
-                    customerName: item.residentFullName ?? '',
-                    customerType: item.customerType ?? '',
                 }));
 
                 setApplications(rows);
@@ -187,19 +203,8 @@ const SmartBinApplication = () => {
             try {
                 const { data } = await api.get(`/smartbin-applications/${currentDataId}`);
                 if (data.success || data.succeeded) {
-                    const item = data.data;
-                    setAppDetails({
-                        id: item.id || item._id,
-                        orderId: item.orderID ?? item.orderId ?? '',
-                        date: item.requestDate ?? item.date ?? '',
-                        address: item.residentDetails ?? item.address ?? '',
-                        status: item.statusName ?? item.status ?? '',
-                        deliveredDate: item.deliveredDate ?? '',
-                        deliveredBy: item.deliveredBy ?? '',
-                        approvedDate: item.approvedDate ?? '',
-                        customerName: item.residentFullName ?? item.customerName ?? '',
-                        customerType: item.customerType ?? '',
-                    });
+                    const item = data.data?.data || data.data || {};
+                    setAppDetails(toApplicationRow(item));
                 }
             } catch (error) {
                 console.error('Error fetching application details:', error);
@@ -307,7 +312,6 @@ const SmartBinApplication = () => {
         try {
             const response = await api.get('/agents/wallets');
             if (response.data.succeeded) {
-                setSmartBinAmount(response.data.data.amountToDebit);
                 setDebitType(response.data.data.debitType);
             }
         } catch (error) {
@@ -526,7 +530,9 @@ const SmartBinApplication = () => {
 
     const handleTrack = () => {
         localStorage.setItem('appId', currentDataId);
-        navigate('/appmanager');
+        // Pass the table row along so the Track page can show the customer even if the detail response lacks it
+        const row = applications.find((app) => app.id === currentDataId) || appDetails || {};
+        navigate('/appmanager', { state: { application: row } });
     };
 
     const handleDeleteApplication = async () => {
@@ -574,7 +580,7 @@ const SmartBinApplication = () => {
             lga: cust.localGovernmentArea || cust.lga || '',
             streetName: cust.address || cust.streetName || '',
             closestLandmark: cust.closestLandmark || '',
-            lawmaCustomerType: cust.lawmaCustomerType === 'Returning' ? 'Existing' : (cust.lawmaCustomerType === 'New' ? 'New' : 'Existing')
+            lawmaCustomerType: cust.lawmaCustomerType === 'Returning' ? 'Returning' : (cust.lawmaCustomerType === 'New' ? 'New' : 'Returning')
         }));
         setIsDisabled(false);
     };
@@ -644,6 +650,13 @@ const SmartBinApplication = () => {
         }
 
         setModal(false);
+        // A payment that went through for an application that then failed is reused, not charged again
+        const pending = getPendingPayment('agent');
+        if (pending) {
+            setNotification({ type: 'success', message: `Using your earlier payment (${pending.reference}). You won't be charged again.` });
+            handlePayment(pending);
+            return;
+        }
         setIsPaymentModalOpen(true);
     };
 
@@ -662,16 +675,19 @@ const SmartBinApplication = () => {
     const handlePayment = async (response) => {
         setIsPaymentModalOpen(false);
 
-        let ref, channel;
-        const amount = smartBinAmount;
+        const ref = extractPaymentReference(response);
+        const channel = response?.channel || selectedPaymentMethod;
+        const amount = response?.amount || smartBinAmount;
 
-        if (selectedPaymentMethod === 'wallet') {
-            ref = response.reference;
-            channel = 'wallet';
-        } else if (selectedPaymentMethod === 'card') {
-            ref = response?.data?.reference;
-            channel = 'card';
-        }
+        // Payment went through but the application couldn't be created: keep the payment for the next try
+        const keepPayment = (reason) => {
+            savePendingPayment('agent', { reference: ref, channel, amount });
+            setNotification({
+                type: 'error',
+                message: `Your payment (${ref}) went through, but the application was not created: ${reason}. Correct the details and submit again. You won't be charged again.`,
+            });
+            handleBack();
+        };
 
         if (!ref || !amount || !channel) {
             setNotification({ type: 'error', message: 'Payment response missing required fields' });
@@ -682,6 +698,13 @@ const SmartBinApplication = () => {
         try {
             let response;
             const isResident = formData.customerType === 'Resident';
+
+            // The backend rejects ids that aren't MongoDB ids, including empty strings, so only send real ones.
+            // The logged-in agent's id is saved as localStorage.userId at login (agentId is never set).
+            const isMongoId = (v) => /^[a-f\d]{24}$/i.test(String(v || '').trim());
+            const idFields = (ids) =>
+                Object.fromEntries(Object.entries(ids).filter(([, v]) => isMongoId(v)).map(([k, v]) => [k, String(v).trim()]));
+            const agentId = localStorage.getItem('agentId') || localStorage.getItem('userId');
             const nameParts = (formData.customerName.text || '').trim().split(/\s+/);
 
             if (isResident) {
@@ -703,12 +726,10 @@ const SmartBinApplication = () => {
                     address: formData.streetName,
                     closestLandmark: formData.closestLandmark,
                     localGovernmentArea: String(formData.lga || ""),
-                    lawmaCustomerType: formData.lawmaCustomerType === 'Existing' ? 'Returning' : (formData.lawmaCustomerType === 'New' ? 'New' : 'Returning'),
+                    lawmaCustomerType: formData.lawmaCustomerType === 'Returning' ? 'Returning' : (formData.lawmaCustomerType === 'New' ? 'New' : 'Returning'),
                     binType: "smart",
                     buildingName: "",
-                    corporateId: "",
-                    residentId: formData.customerName.value,
-                    agentId: localStorage.getItem('agentId') || "",
+                    ...idFields({ residentId: formData.customerName.value, agentId }),
                     transactionReference: ref,
                     paymentType: channel,
                     amount: amount
@@ -733,12 +754,10 @@ const SmartBinApplication = () => {
                     address: formData.streetName,
                     closestLandmark: formData.closestLandmark,
                     localGovernmentArea: String(formData.lga || ""),
-                    lawmaCustomerType: formData.lawmaCustomerType === 'Existing' ? 'Returning' : (formData.lawmaCustomerType === 'New' ? 'New' : 'Returning'),
+                    lawmaCustomerType: formData.lawmaCustomerType === 'Returning' ? 'Returning' : (formData.lawmaCustomerType === 'New' ? 'New' : 'Returning'),
                     binType: "smart",
                     buildingName: formData.customerName.businessName || formData.customerName.text || "",
-                    corporateId: formData.customerName.value,
-                    residentId: "",
-                    agentId: localStorage.getItem('agentId') || "",
+                    ...idFields({ corporateId: formData.customerName.value, agentId }),
                     transactionReference: ref,
                     paymentType: channel,
                     amount: amount
@@ -750,16 +769,15 @@ const SmartBinApplication = () => {
             const isSuccess = data?.success || data?.succeeded || false;
 
             if (isSuccess) {
-                setNotification({ type: 'success', message: 'Submitted successfully!' });
+                clearPendingPayment('agent');
+                setNotification({ type: 'success', message: 'Payment successful. Application submitted!' });
                 fetchData(); // refresh the table
             } else {
-                setNotification({ type: 'error', message: data.message || 'Error submitting' });
-                handleBack();
+                keepPayment([].concat(data?.message || 'unknown error').join(', '));
             }
         } catch (error) {
             console.error('Error submitting application:', error);
-            setNotification({ type: 'error', message: 'Error submitting' });
-            handleBack();
+            keepPayment([].concat(error.response?.data?.message || error.message || 'server error').join(', '));
         }
     };
 
@@ -773,8 +791,8 @@ const SmartBinApplication = () => {
             if (data.success || data.succeeded) {
                 const parts = (data.message || '').split('|');
                 const successRef = parts.length > 1 ? parts[1] : (data.data?.transactionReference || parts[0] || String(Date.now()));
+                // handlePayment reports the outcome; don't overwrite a failed submission with "Payment successful"
                 await handlePayment({ reference: successRef, channel: 'wallet' });
-                setNotification({ type: 'success', message: 'Payment successful!' });
             } else {
                 setNotification({ type: 'error', message: data.message || 'Error processing wallet payment' });
             }

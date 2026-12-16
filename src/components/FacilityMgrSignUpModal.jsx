@@ -21,7 +21,7 @@ const ConfirmationModal = ({ show, onClose, onConfirm, userData }) => {
     if (!show) return null;
     return (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50 font-inter">
-            <div className="bg-white rounded-lg shadow-xl p-6 w-full max-w-md">
+            <div className="bg-white rounded-lg shadow-xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
                 <div className="flex justify-between items-center mb-4">
                     <h3 className="text-xl font-semibold text-zinc-900">Confirm User Details</h3>
                     <button onClick={onClose} className="text-zinc-400 hover:text-zinc-600">
@@ -30,7 +30,7 @@ const ConfirmationModal = ({ show, onClose, onConfirm, userData }) => {
                 </div>
                 <div className="text-zinc-700 text-sm mb-6 max-h-96 overflow-y-auto pr-2">
                     {[
-                        ['User ID', userData.userId],
+                        ['Payer ID', userData.payerId],
                         ['First Name', userData.firstName],
                         ['Last Name', userData.lastName],
                         ['Email Address', userData.email],
@@ -93,7 +93,7 @@ const SignUpModal = ({ show, onClose }) => {
     //   buildingName, buildingType, address, localGovernment, closestLandmark,
     //   lawmaCustomerType, binType }
     const emptyForm = {
-        userId: '',   // was: payerId
+        payerId: '',  // shown as "Payer ID"; also sent as userId, which the API spec requires
         firstName: '',
         lastName: '',
         email: '',
@@ -115,11 +115,64 @@ const SignUpModal = ({ show, onClose }) => {
     const [successMessage, setSuccessMessage] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [errorMessage, setErrorMessage] = useState('');
+    // Payer ID lookup: idle | loading | found | notFound | error
+    const [payerLookup, setPayerLookup] = useState('idle');
+
+    // Look the payer up (GET /payer/{payerId}) once the user stops typing, and fill in their details
+    useEffect(() => {
+        const payerId = (userData.payerId || '').trim();
+        if (payerId.length < 3) {
+            setPayerLookup('idle');
+            return;
+        }
+        let active = true;
+        const timer = setTimeout(async () => {
+            setPayerLookup('loading');
+            try {
+                const { data } = await api.get(`/payer/${encodeURIComponent(payerId)}`);
+                if (!active) return;
+                const payer = data?.data?.payer || data?.data || {};
+                if (!(data?.success || data?.succeeded) || !payer || typeof payer !== 'object') {
+                    setPayerLookup('notFound');
+                    return;
+                }
+                // Only overwrite fields the payer record actually has
+                const pick = (...vals) => vals.find((v) => v !== undefined && v !== null && String(v).trim() !== '');
+                const found = {
+                    firstName: pick(payer.firstName, payer.firstname),
+                    lastName: pick(payer.lastName, payer.lastname, payer.surname),
+                    email: pick(payer.email, payer.emailAddress),
+                    phoneNumber: pick(payer.phoneNumber, payer.phoneNo, payer.phone),
+                    address: pick(payer.address, payer.streetName),
+                    houseNumber: pick(payer.houseNumber, payer.houseNo),
+                    flatNumber: pick(payer.flatNumber, payer.flatNo),
+                    buildingName: pick(payer.buildingName),
+                    closestLandmark: pick(payer.closestLandmark, payer.closestLandMark),
+                };
+                setUserData((prev) => {
+                    const next = { ...prev };
+                    Object.entries(found).forEach(([key, value]) => {
+                        if (value !== undefined) next[key] = String(value);
+                    });
+                    return next;
+                });
+                setPayerLookup('found');
+            } catch (error) {
+                if (!active) return;
+                console.error('Error looking up payer:', error);
+                setPayerLookup(error?.response?.status === 404 ? 'notFound' : 'error');
+            }
+        }, 600);
+        return () => {
+            active = false;
+            clearTimeout(timer);
+        };
+    }, [userData.payerId]);
 
     const [options, setOptions] = useState({
         buildingTypes: ['Duplex', 'Bungalow', 'Block of Flats', 'Terrace', 'Detached', 'Semi-Detached', 'Other'],
         lgas: [],
-        lawmaCustomerTypes: ['New', 'Existing'],
+        lawmaCustomerTypes: ['New', 'Returning'],
     });
 
     // ─── Fetch LGAs ───────────────────────────────────────────────────────────
@@ -150,8 +203,8 @@ const SignUpModal = ({ show, onClose }) => {
     const handleSubmit = (e) => {
         e.preventDefault();
         
-        if (!userData.userId || !userData.firstName || !userData.lastName || !userData.email || !userData.phoneNumber) {
-            setErrorMessage('Please fill in all personal details (User ID, First Name, Last Name, Email, Phone Number).');
+        if (!userData.payerId?.trim() || !userData.firstName || !userData.lastName || !userData.email || !userData.phoneNumber) {
+            setErrorMessage('Please fill in all personal details (Payer ID, First Name, Last Name, Email, Phone Number).');
             return;
         }
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(userData.email)) {
@@ -180,7 +233,10 @@ const SignUpModal = ({ show, onClose }) => {
 
         try {
             const payload = {
-                userId: userData.userId,
+                // The form collects a Payer ID. CreateFacilityUserDto has no payerId field and requires userId,
+                // so send the Payer ID as both.
+                payerId: userData.payerId.trim(),
+                userId: userData.payerId.trim(),
                 firstName: userData.firstName,
                 lastName: userData.lastName,
                 email: userData.email,
@@ -230,8 +286,9 @@ const SignUpModal = ({ show, onClose }) => {
     // ─── Render ───────────────────────────────────────────────────────────────
 
     return (
-        <div className="fixed inset-0 bg-white flex items-center justify-center p-4 z-40 font-inter overflow-y-auto">
-            <div className="bg-white rounded-lg w-full max-w-5xl overflow-hidden flex flex-col transform transition-all sm:my-8 sm:align-middle sm:w-full md:ml-[15%] max-h-[90vh]">
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-40 font-inter overflow-hidden">
+            {/* Centred, viewport-sized dialog: only the form body scrolls, and only vertically */}
+            <div className="bg-white rounded-2xl shadow-xl w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
 
                 {/* Header */}
                 <div className="px-6 py-5 flex justify-between items-center">
@@ -249,8 +306,8 @@ const SignUpModal = ({ show, onClose }) => {
                 )}
 
                 {/* Scrollable form */}
-                <div className="flex-1 overflow-y-auto px-6 py-4">
-                    <form onSubmit={handleSubmit} className="p-6 space-y-6">
+                <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-4 sm:px-6 py-4">
+                    <form onSubmit={handleSubmit} className="space-y-6 min-w-0">
 
                         {/* Bin Type */}
                         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -270,10 +327,22 @@ const SignUpModal = ({ show, onClose }) => {
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
 
                                 <div>
-                                    <label htmlFor="userId" className="block text-sm font-medium text-zinc-700">User ID</label>
-                                    <input type="text" id="userId" name="userId" value={userData.userId} onChange={handleChange}
-                                        placeholder="User ID"
+                                    <label htmlFor="payerId" className="block text-sm font-medium text-zinc-700">Payer ID</label>
+                                    <input type="text" id="payerId" name="payerId" value={userData.payerId} onChange={handleChange}
+                                        placeholder="Payer ID"
                                         className="mt-1 block w-full rounded-xl border border-zinc-300 focus:border-green-700 focus:ring-green-700 sm:text-sm p-3 h-14" />
+                                    {payerLookup === 'loading' && (
+                                        <p className="mt-1 text-xs text-zinc-500">Looking up payer…</p>
+                                    )}
+                                    {payerLookup === 'found' && (
+                                        <p className="mt-1 text-xs text-green-700">Payer found. Their details have been filled in below; check them before saving.</p>
+                                    )}
+                                    {payerLookup === 'notFound' && (
+                                        <p className="mt-1 text-xs text-red-600">No payer found with this ID. Fill in the details manually.</p>
+                                    )}
+                                    {payerLookup === 'error' && (
+                                        <p className="mt-1 text-xs text-red-600">Couldn't look up this Payer ID. Fill in the details manually.</p>
+                                    )}
                                 </div>
 
                                 <div>
@@ -308,8 +377,8 @@ const SignUpModal = ({ show, onClose }) => {
                                     <label htmlFor="lawmaCustomerType" className="block text-sm font-medium text-zinc-700">LAWMA Customer type</label>
                                     <select id="lawmaCustomerType" name="lawmaCustomerType" value={userData.lawmaCustomerType} onChange={handleChange}
                                         className="mt-1 block w-full rounded-xl border border-zinc-300 focus:border-green-700 focus:ring-green-700 sm:text-sm p-3 h-14 bg-white">
-                                        <option value="">Select existing or new</option>
-                                        <option value="Returning">Existing</option>
+                                        <option value="">Select returning or new</option>
+                                        <option value="Returning">Returning</option>
                                         <option value="New">New</option>
                                     </select>
                                 </div>

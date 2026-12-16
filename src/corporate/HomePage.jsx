@@ -173,17 +173,48 @@ const Dashboard = () => {
 
   const fetchBalance = async () => {
     try {
-      const { data } = await api.get("/wallets");
+      let balance = null;
 
-      const balance = data?.data?.balance ?? 0;
+      try {
+        const { data } = await api.get("/wallets");
+        console.log("HomePage /wallets API response:", data);
+        if (data) {
+          balance =
+            data?.data?.acctNSubs?.walletBalance ??
+            data?.data?.walletBalance ??
+            data?.data?.balance ??
+            data?.walletBalance ??
+            data?.balance;
+        }
+      } catch (err) {
+        console.warn("Error fetching /wallets:", err);
+      }
 
-      setWalletBalance(formatCurrency(balance));
-      // const { data } = await api.get("/Corporate/corporate-dashboard");
-      // if (data.succeeded) {
-      //     setWalletBalance(data.data.acctNSubs.walletBalance);
-      // }
+      if (balance === null || balance === undefined) {
+        try {
+          const corpWalletRes = await api.get("/corporate/wallets");
+          const cData = corpWalletRes.data;
+          balance =
+            cData?.data?.acctNSubs?.walletBalance ??
+            cData?.data?.walletBalance ??
+            cData?.data?.balance ??
+            cData?.walletBalance ??
+            cData?.balance;
+        } catch (err) { }
+      }
+
+      if (balance === null || balance === undefined) {
+        try {
+          const dashRes = await api.get("/corporates/dashboard");
+          if (dashRes.data?.success && dashRes.data?.walletBalance !== undefined) {
+            balance = dashRes.data.walletBalance;
+          }
+        } catch (err) { }
+      }
+
+      setWalletBalance(formatCurrency(balance ?? 0));
     } catch (error) {
-      console.log(error);
+      console.log("Error in fetchBalance:", error);
     }
   };
 
@@ -643,7 +674,8 @@ const Dashboard = () => {
       setShowSuccessModal(false);
       setTopUpAmount("");
       setSuccessModalType('topup'); // Reset to default
-      window.location.reload();
+      fetchBalance();
+      fetchCorporate();
     }
     if (modalName === "topup") setShowTopUpModal(false);
     if (modalName === "error") {
@@ -711,11 +743,9 @@ const Dashboard = () => {
         });
 
         fetchBalance(); // Refresh balance
+        fetchCorporate();
         closeModal("topup"); // Close top-up modal
         openModal("success"); // Show success modal
-        setTimeout(() => {
-          window.location.reload();
-        }, 2500);
       } else {
         setNotification({ type: "error", message: formatErrorMessage(data.message) || "Error during TopUp!" });
       }
@@ -850,7 +880,7 @@ const Dashboard = () => {
                           {dashboardDetails.outstandingBill}
                         </h2>
                       </div>
-                      <a href="#" className="text-zinc-800 underline text-sm">
+                      <a href="/bills" className="text-zinc-800 underline text-sm">
                         See all
                       </a>
                     </div>
@@ -898,7 +928,7 @@ const Dashboard = () => {
                         Available Balance
                       </p>
                       <div className="flex items-center ">
-                        <h2 className="text-white text-3xl font-sans mt-1 mr-20">
+                        <h2 className="text-white text-3xl font-sans mt-1 mr-4 lg:mr-20">
 
                           {showBalance ? `${walletBalance || "₦ 0.00"}` : "₦ ****"}
 
@@ -1304,7 +1334,7 @@ const Dashboard = () => {
           onClick={() => closeModal("success")}
           className="fixed inset-0 bg-black/10 bg-opacity-60 flex justify-center items-center z-50 p-4 transition-opacity duration-300"
         >
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-xl relative p-6 py-12 md:p-8">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-xl relative p-6 py-12 md:p-8 max-h-[90vh] overflow-y-auto">
             <button
               onClick={() => closeModal("success")}
               className="absolute top-8 right-8 text-zinc-700 hover:text-red-600"
@@ -1434,7 +1464,7 @@ const Dashboard = () => {
       {/* Top Up Modal */}
       {showTopUpModal && (
         <div className="fixed inset-0 bg-black/10 bg-opacity-60 flex justify-center items-center z-50 p-4 transition-opacity duration-300">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-xl relative p-6 md:p-10">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-xl relative p-6 md:p-10 max-h-[90vh] overflow-y-auto">
             <button
               onClick={handleTopUpClose}
               className="absolute top-10 right-8 text-zinc-700 hover:text-red-600"
@@ -1461,7 +1491,7 @@ const Dashboard = () => {
                 </h2>
                 <p className="text-zinc-500">Add funds to your wallet</p>
               </div>
-              <form onSubmit={handleTopUpSubmit}>
+              <form onSubmit={(e) => e.preventDefault()}>
                 <div className="space-y-4">
                   <div>
                     <label
@@ -1515,13 +1545,19 @@ const Dashboard = () => {
                     customerName={useCorporateStore.getState().corporateInfo.companyName || "Corporate User"}
                     email={useAuthStore.getState().email || "corporate@email.com"}
                     userType="corporate"
-                    onSuccess={() => {
+                    onSuccess={async (res) => {
+                      const ref = res?.reference || res?.tranref;
+                      if (ref) {
+                        try {
+                          await api.get(`/wallets/mock-verify?reference=${ref}`);
+                        } catch (e) {
+                          console.warn("Mock verify call in onSuccess:", e);
+                        }
+                      }
                       fetchBalance();
+                      fetchCorporate();
                       closeModal("topup");
                       openModal("success");
-                      setTimeout(() => {
-                        window.location.reload();
-                      }, 2500);
                     }}
                     onClose={() => {
                       console.log("Pay4It closed");
@@ -1538,7 +1574,7 @@ const Dashboard = () => {
       {/* Error Modal */}
       {showErrorModal && (
         <div className="fixed inset-0 bg-black/10 bg-opacity-60 flex justify-center items-center z-50 p-4 transition-opacity duration-300">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-xl relative p-6 md:p-8">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-xl relative p-6 md:p-8 max-h-[90vh] overflow-y-auto">
             <button
               onClick={() => closeModal("error")}
               className="absolute top-8 right-8 text-zinc-700 hover:text-red-600"

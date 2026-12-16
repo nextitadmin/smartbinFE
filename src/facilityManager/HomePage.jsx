@@ -491,7 +491,7 @@ const Dashboard = () => {
                                                 <h2 className="text-green-700 text-3xl mt-1">{dashboardDetails.totalResidentsRegistered}</h2>
                                             </div>
 
-                                            <a href="#" className="text-zinc-800 underline text-sm">See all</a>
+                                            <a href="/user-management" className="text-zinc-800 underline text-sm">See all</a>
 
                                         </div>
 
@@ -589,7 +589,7 @@ const Dashboard = () => {
                                                 <h2 className="text-green-700 text-3xl mt-1">{dashboardDetails.totalPaymentMade}</h2>
                                             </div>
 
-                                            <a href="#" className="text-zinc-800 underline text-sm">See all</a>
+                                            <a href="/payments" className="text-zinc-800 underline text-sm">See all</a>
 
                                         </div>
 
@@ -622,7 +622,7 @@ const Dashboard = () => {
                                                 <h2 className="text-green-700 text-3xl mt-1">{dashboardDetails.totalOutstandingBill}</h2>
                                             </div>
 
-                                            <a href="#" className="text-zinc-800 underline text-sm">See all</a>
+                                            <a href="bills" className="text-zinc-800 underline text-sm">See all</a>
 
                                         </div>
 
@@ -655,7 +655,7 @@ const Dashboard = () => {
                                                 <h2 className="text-green-700 text-3xl mt-1">{dashboardDetails.totalTeamMembers}</h2>
                                             </div>
 
-                                            <a href="#" className="text-zinc-800 underline text-sm">See all</a>
+                                            <a href="/team-members" className="text-zinc-800 underline text-sm">See all</a>
 
                                         </div>
 
@@ -847,7 +847,7 @@ const Dashboard = () => {
                         onClick={() => closeModal('success')}
                         className="fixed inset-0 bg-black/10 bg-opacity-60 flex justify-center items-center z-50 p-4 transition-opacity duration-300"
                     >
-                        <div className="bg-white rounded-2xl shadow-xl w-full max-w-xl relative p-6 py-12 md:p-8">
+                        <div className="bg-white rounded-2xl shadow-xl w-full max-w-xl relative p-6 py-12 md:p-8 max-h-[90vh] overflow-y-auto">
                             <button
                                 onClick={() => closeModal('success')}
                                 className="absolute top-8 right-8 text-zinc-700 hover:text-red-600"
@@ -965,7 +965,7 @@ const Dashboard = () => {
 
                         className="fixed inset-0 bg-black/10 bg-opacity-60 flex justify-center items-center z-50 p-4 transition-opacity duration-300"
                     >
-                        <div className="bg-white rounded-2xl shadow-xl w-full max-w-xl relative p-6 md:p-10">
+                        <div className="bg-white rounded-2xl shadow-xl w-full max-w-xl relative p-6 md:p-10 max-h-[90vh] overflow-y-auto">
                             <button
                                 onClick={handleTopUpClose}
                                 className="absolute top-10 right-8 text-zinc-700 hover:text-red-600"
@@ -1072,7 +1072,7 @@ const Dashboard = () => {
                     <div
                         className="fixed inset-0 bg-black/10 bg-opacity-60 flex justify-center items-center z-50 p-4 transition-opacity duration-300"
                     >
-                        <div className="bg-white rounded-2xl shadow-xl w-full max-w-xl relative p-6 md:p-8">
+                        <div className="bg-white rounded-2xl shadow-xl w-full max-w-xl relative p-6 md:p-8 max-h-[90vh] overflow-y-auto">
                             <button
                                 onClick={() => closeModal('error')}
                                 className="absolute top-8 right-8 text-zinc-700 hover:text-red-600"

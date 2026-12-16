@@ -34,7 +34,7 @@ const AssignBinModal = ({ isOpen, onClose, onAssign, bin, tenants }) => {
 
     return (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-            <div className="bg-white rounded-lg shadow-xl p-6 sm:p-8 max-w-md w-full relative">
+            <div className="bg-white rounded-lg shadow-xl p-6 sm:p-8 max-w-md w-full relative max-h-[90vh] overflow-y-auto">
                 {/* Close Button */}
                 <button onClick={onClose} className="absolute top-4 right-4 text-zinc-400 hover:text-zinc-600">
                     <CloseIcon />

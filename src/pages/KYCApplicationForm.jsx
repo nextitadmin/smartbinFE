@@ -533,7 +533,7 @@ const KYCApplication = () => {
                     lastName: formData.personal.lastName,
                     nationality: formData.personal.nationality,
                     gender: formData.personal.gender,
-                    lawmaCustomerType: "Existing" // Default type
+                    lawmaCustomerType: "Returning" // Default type
                 },
                 identityInformation: {
                     idType: formData.documents.idType,
@@ -574,7 +574,7 @@ const KYCApplication = () => {
                         lastName: formData.personal.lastName,
                         nationality: formData.personal.nationality,
                         gender: formData.personal.gender,
-                        lawmaCustomerType: "Existing"
+                        lawmaCustomerType: "Returning"
                     };
                     await api.patch('/resident/kyc/personal-info', personalPayload).catch(e => console.warn("Personal info patch skipped:", e));
 

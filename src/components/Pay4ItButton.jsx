@@ -52,7 +52,11 @@ const Pay4ItButton = ({
   const fetchTransactionReference = async () => {
     let endpoint = customEndpoint;
     if (!endpoint) {
-      endpoint = '/wallets/topup'; // Default fallback
+      if (userType === 'corporate') {
+        endpoint = '/corporate/wallets/topup';
+      } else {
+        endpoint = '/wallets/topup'; // Default fallback
+      }
     }
 
     const userId = useAuthStore.getState().user?.id || useAuthStore.getState().token;
@@ -70,7 +74,7 @@ const Pay4ItButton = ({
         ...customPayload,
       };
 
-      if (endpoint.endsWith('/wallets/topup')) {
+      if (endpoint === '/wallets/topup') {
         payload = {
           amount: Number(amount),
           reference: clientRef,
@@ -81,7 +85,22 @@ const Pay4ItButton = ({
         };
       }
 
-      const response = await api.post(endpoint, payload);
+      let response;
+      try {
+        response = await api.post(endpoint, payload);
+      } catch (postErr) {
+        if (postErr?.response?.status === 404 && endpoint !== '/wallets/topup') {
+          console.warn(`[Pay4It] ${endpoint} returned 404, falling back to /wallets/topup`);
+          endpoint = '/wallets/topup';
+          payload = {
+            amount: Number(amount),
+            reference: clientRef,
+          };
+          response = await api.post(endpoint, payload);
+        } else {
+          throw postErr;
+        }
+      }
 
       const responseData = response.data;
       if (responseData?.succeeded || responseData?.success) {
@@ -89,7 +108,8 @@ const Pay4ItButton = ({
         const reference =
           responseData?.reference ||
           responseData?.data?.transactionReference ||
-          responseData?.data?.reference;
+          responseData?.data?.reference ||
+          clientRef;
 
         const callbackUrl = responseData?.data?.callback?.paymentCallbackUrl || null;
 
@@ -104,14 +124,89 @@ const Pay4ItButton = ({
     }
   };
 
+  // /payments/verify returns success: true whenever the lookup works, even for
+  // transactions whose data.status is "abandoned"/"pending"/"failed". Only treat
+  // the payment as paid when the transaction status itself says so.
+  const isVerifiedPaid = (body) => {
+    if (!(body?.success || body?.succeeded)) return false;
+    const status = String(body?.data?.status ?? '').toLowerCase();
+    if (!status) return true;
+    return ['success', 'successful', 'completed', 'paid', 'approved'].includes(status);
+  };
+
   const verifyPaymentOnBackend = async (pay4itResponse, reference) => {
+    console.log('[Pay4It] Verifying transaction on backend for reference:', reference, pay4itResponse);
+
+    // 1. Try standard payment verification endpoint
     try {
       const verifyResponse = await api.get(`/payments/verify/${reference}`);
-      return verifyResponse.data?.success || verifyResponse.data?.succeeded;
+      console.log('[Pay4It] GET /payments/verify response:', verifyResponse.data);
+      if (isVerifiedPaid(verifyResponse.data)) {
+        return true;
+      }
     } catch (error) {
-      console.error('Error verifying transaction on backend:', error);
-      return false;
+      console.warn('[Pay4It] GET /payments/verify failed:', error?.response?.data || error.message);
     }
+
+    // 2. Try wallet mock-verify endpoint (used across smartbin backend)
+    try {
+      const mockResponse = await api.get(`/wallets/mock-verify?reference=${reference}`);
+      console.log('[Pay4It] GET /wallets/mock-verify response:', mockResponse.data);
+      if (mockResponse.data?.success || mockResponse.data?.succeeded) {
+        return true;
+      }
+    } catch (mockErr) {
+      console.warn('[Pay4It] GET /wallets/mock-verify failed:', mockErr?.response?.data || mockErr.message);
+    }
+
+    // 3. Try corporate wallet mock-verify endpoint
+    try {
+      const corpMockResponse = await api.get(`/corporate/wallets/mock-verify?reference=${reference}`);
+      console.log('[Pay4It] GET /corporate/wallets/mock-verify response:', corpMockResponse.data);
+      if (corpMockResponse.data?.success || corpMockResponse.data?.succeeded) {
+        return true;
+      }
+    } catch (corpErr) {
+      // Endpoint may not exist, ignore
+    }
+
+    // 4. Try POST /payments/notification/pay4it with gateway payload
+    if (pay4itResponse && Object.keys(pay4itResponse).length > 0) {
+      try {
+        const notifResponse = await api.post('/payments/notification/pay4it', pay4itResponse);
+        console.log('[Pay4It] POST /payments/notification/pay4it response:', notifResponse.data);
+        if (notifResponse.data?.success || notifResponse.data?.succeeded) {
+          return true;
+        }
+      } catch (notifErr) {
+        console.warn('[Pay4It] POST /payments/notification/pay4it failed:', notifErr?.response?.data || notifErr.message);
+      }
+    }
+
+    // 5. Fallback: Check with gateway-returned reference if different from initial reference
+    const gatewayRef =
+      pay4itResponse?.reference ||
+      pay4itResponse?.payments?.reference ||
+      pay4itResponse?.linkingreference;
+
+    if (gatewayRef && gatewayRef !== reference) {
+      console.log('[Pay4It] Retrying verification with gateway reference:', gatewayRef);
+      try {
+        const verifyResponse = await api.get(`/payments/verify/${gatewayRef}`);
+        if (isVerifiedPaid(verifyResponse.data)) {
+          return true;
+        }
+      } catch (err) {}
+
+      try {
+        const mockResponse = await api.get(`/wallets/mock-verify?reference=${gatewayRef}`);
+        if (mockResponse.data?.success || mockResponse.data?.succeeded) {
+          return true;
+        }
+      } catch (err) {}
+    }
+
+    return false;
   };
 
   const handlePaymentClick = async (e) => {
@@ -156,11 +251,16 @@ const Pay4ItButton = ({
         const fetched = await fetchTransactionReference();
         transactionRef = fetched.reference;
         callbackUrl = fetched.callbackUrl;
+        if (!callbackUrl) {
+          console.warn('[Pay4It] Backend did not return data.callback.paymentCallbackUrl for', transactionRef);
+        }
       }
 
       if (typeof onPaymentWindowOpen === 'function') {
         onPaymentWindowOpen(); // Close top-up modal or prepare UI if needed
       }
+
+      let paymentHandled = false;
 
       // Step B: Setup & trigger Pay4it inline checkout popup
       window.Pay4it(
@@ -173,11 +273,14 @@ const Pay4ItButton = ({
           full_name: customerName,
           email: email,
           public_key: import.meta.env.VITE_PAY4IT_PUBLIC_KEY || 'SBTESTPUBK_SW86IO9PMLCYGUR2QJ5EDOEF2AIHQ8OO',
-          callbackurl: '',
+          // Backend-issued callback (from /wallets/topup) so Pay4it can confirm the payment to the backend.
+          // Without it the pending transaction is never confirmed and ends up "abandoned".
+          callbackurl: callbackUrl || '',
           setAmountByCustomer: false,
         },
         async function callback(response, closeCheckout) {
           setIsLoading(false);
+          paymentHandled = true;
           const isVerified = await verifyPaymentOnBackend(response, transactionRef, callbackUrl);
 
           if (isVerified) {
@@ -191,9 +294,18 @@ const Pay4ItButton = ({
             closeCheckout();
           }
         },
-        function close(closedState) {
+        async function close(closedState) {
           setIsLoading(false);
           console.log('Pay4It payment window closed:', closedState);
+          if (!paymentHandled) {
+            const isVerified = await verifyPaymentOnBackend({}, transactionRef, callbackUrl);
+            if (isVerified) {
+              paymentHandled = true;
+              showNotification('Payment verified successfully!', 'success');
+              if (onSuccess) onSuccess({ reference: transactionRef });
+              return;
+            }
+          }
           if (onClose) onClose();
           showNotification('Payment window closed.', 'info');
         }

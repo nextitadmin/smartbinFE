@@ -191,7 +191,7 @@ const TenantDetailsSideBar = ({ tenantId, isOpen, onClose }) => {
 
                                 {tenantData && !isLoading && (
                                     <div className="space-y-12 pt-4">
-                                        <div className="grid grid-cols-2 gap-x-6 gap-y-10">
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-10">
                                             <DetailItem label="Date added" value={tenantData.dateAdded} />
                                             <DetailItem label="Payer ID" value={tenantData.payerId} />
                                             <DetailItem label="First Name" value={tenantData.firstName} />

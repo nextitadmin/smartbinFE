@@ -325,7 +325,7 @@ const KYCApplication = () => {
                     lastName: formData.personal.lastName,
                     nationality: formData.personal.nationality,
                     gender: formData.personal.gender,
-                    lawmaCustomerType: "Existing" // Default type
+                    lawmaCustomerType: "Returning" // Default type
                 },
                 identityInformation: {
                     NinNo: formData.documents.idNumber,

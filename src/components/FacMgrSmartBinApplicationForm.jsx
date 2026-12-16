@@ -1,5 +1,6 @@
 // SmartBinApplicationForm.jsx
 import React, { useState, useEffect } from 'react';
+import { getPendingPayment, savePendingPayment, clearPendingPayment, extractPaymentReference, extractFacilities, facilityIdOf } from '../utils/pendingApplicationPayment';
 import api from '../api/axiosConfig';
 import useAuthStore from '../store/authStore';
 import Pay4ItButton from '../components/Pay4ItButton';
@@ -46,7 +47,7 @@ const SmartBinApplicationForm = ({ isOpen, onClose, onSubmitSuccess, initialFaci
         houseNo: '',
         flatNo: '',
         lga: '',
-        lawmaCustomerType: 'Existing',
+        lawmaCustomerType: 'Returning',
         binType: 'Smart',
     });
     const [tenantsList, setTenantsList] = useState([]);
@@ -54,14 +55,15 @@ const SmartBinApplicationForm = ({ isOpen, onClose, onSubmitSuccess, initialFaci
     const [selfRequest, setSelfRequest] = useState(true);
     const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
     const [selectedPaymentMethod, setSelectedPaymentMethod] = useState('card');
-    const [smartBinAmount, setSmartbinAmount] = useState(0);
+    // Fixed smart bin application fee (was amountToDebit from GET /facility-managers/wallets)
+    const smartBinAmount = 5000;
     const [facilityId, setFacilityId] = useState('');
     const [debitType, setDebitType] = useState("");
     const [notification, setNotification] = useState(null);
     const [options, setOptions] = useState({
         buildingTypes: ['Duplex', 'Bungalow', 'Block of Flats', 'Terrace', 'Detached', 'Semi-Detached', 'Other'],
         lgas: [], // Will be populated by fetchLga
-        lawmaCustomerTypes: ['New', 'Existing']
+        lawmaCustomerTypes: ['New', 'Returning']
     });
 
     const clearNotification = () => setNotification(null);
@@ -114,7 +116,7 @@ const SmartBinApplicationForm = ({ isOpen, onClose, onSubmitSuccess, initialFaci
                     houseNo: tenantData.houseNumber || tenantData.houseNo || '',
                     flatNo: tenantData.flatNumber || tenantData.flatNo || '',
                     lga: tenantData.localGovernmentArea?.name || tenantData.localGovernmentArea?.id || tenantData.lga || '',
-                    lawmaCustomerType: tenantData.lawmaCustomerType || 'Existing',
+                    lawmaCustomerType: tenantData.lawmaCustomerType || 'Returning',
                     binType: tenantData.binType || 'Smart',
                 }));
             } else {
@@ -144,7 +146,6 @@ const SmartBinApplicationForm = ({ isOpen, onClose, onSubmitSuccess, initialFaci
             const response = await api.get("/facility-managers/wallets");
             const data = response.data.data;
             if (response.data.succeeded) {
-                setSmartbinAmount(data.amountToDebit);
                 setDebitType(data.debitType);
             } else {
                 console.error("Failed to fetch smart bin amount:", response.data.message);
@@ -157,10 +158,9 @@ const SmartBinApplicationForm = ({ isOpen, onClose, onSubmitSuccess, initialFaci
     const fetchFacilities = async () => {
         try {
             const { data } = await api.get('/facilities');
-            const list = data.data?.facilities || data.facilities || [];
-            if (list.length > 0) {
-                setFacilityId(list[0]._id || list[0].id || '');
-            }
+            const id = extractFacilities(data).map(facilityIdOf).find(Boolean) || '';
+            setFacilityId(id);
+            return id;
         } catch (error) {
             console.error("Error fetching facilities:", error);
         }
@@ -223,7 +223,7 @@ const SmartBinApplicationForm = ({ isOpen, onClose, onSubmitSuccess, initialFaci
             lga: '',
             streetName: '',
             closestLandmark: '',
-            lawmaCustomerType: 'Existing',
+            lawmaCustomerType: 'Returning',
         });
         setIsDisabled(true);
         setSelfRequest(true);
@@ -245,7 +245,7 @@ const SmartBinApplicationForm = ({ isOpen, onClose, onSubmitSuccess, initialFaci
             flatNo: '',
             streetName: '',
             lga: '',
-            lawmaCustomerType: 'Existing',
+            lawmaCustomerType: 'Returning',
             locateMe: false,
             locationLatitude: "37.7749",
             locationLongitude: "-122.4194",
@@ -266,7 +266,7 @@ const SmartBinApplicationForm = ({ isOpen, onClose, onSubmitSuccess, initialFaci
     const openModal = () => setIsPaymentModalOpen(true);
     const closeModal = () => setIsPaymentModalOpen(false);
 
-    const submitApplication = (e) => {
+    const submitApplication = async (e) => {
         e.preventDefault();
         
         if (!selfRequest && !formData.tenantId) {
@@ -294,7 +294,21 @@ const SmartBinApplicationForm = ({ isOpen, onClose, onSubmitSuccess, initialFaci
             return;
         }
 
-        console.log("Form Submitted:", formData);
+        // Checked before payment: the application can't be created without a real facility
+        // The list may not have loaded yet when the form opened, so look it up again before giving up
+        const currentFacilityId = facilityId || await fetchFacilities();
+        if (!currentFacilityId) {
+            setNotification({ type: 'error', message: 'No facility found for your account. Add a facility before applying for a smart bin.' });
+            return;
+        }
+
+        // A payment that went through for an application that then failed is reused, not charged again
+        const pending = getPendingPayment('facilitymgr');
+        if (pending) {
+            setNotification({ type: 'success', message: `Using your earlier payment (${pending.reference}). You won't be charged again.` });
+            handlePayment({ ...pending, facilityId: currentFacilityId });
+            return;
+        }
         openModal();
     };
 
@@ -305,16 +319,19 @@ const SmartBinApplicationForm = ({ isOpen, onClose, onSubmitSuccess, initialFaci
 
     const handlePayment = async (response) => {
         closeModal();
-        let ref, channel;
-        const amount = smartBinAmount;
+        const ref = extractPaymentReference(response);
+        const channel = response?.channel || selectedPaymentMethod;
+        const amount = response?.amount || smartBinAmount;
 
-        if (selectedPaymentMethod === 'wallet') {
-            ref = response.reference;
-            channel = "wallet";
-        } else if (selectedPaymentMethod === 'card') {
-            ref = response.data?.reference; // Adjust based on AlatPayButton response structure
-            channel = "card";
-        }
+        // Payment went through but the application couldn't be created: keep the payment for the next try
+        const keepPayment = (reason) => {
+            savePendingPayment('facilitymgr', { reference: ref, channel, amount });
+            setNotification({
+                type: 'error',
+                message: `Your payment (${ref}) went through, but the application was not created: ${reason}. Correct the details and submit again. You won't be charged again.`,
+            });
+            handleBack();
+        };
 
         if (ref && amount && channel) {
             try {
@@ -324,7 +341,7 @@ const SmartBinApplicationForm = ({ isOpen, onClose, onSubmitSuccess, initialFaci
                     email: formData.email,
                     phone: formData.phoneNo,
                     payerId: formData.payerId,
-                    lawmaCustomerType: formData.lawmaCustomerType || 'Existing',
+                    lawmaCustomerType: formData.lawmaCustomerType || 'Returning',
                     closestLandmark: formData.closestLandmark,
                     buildingName: formData.houseNo || formData.streetName || '',
                     buildingType: formData.buildingType,
@@ -332,27 +349,23 @@ const SmartBinApplicationForm = ({ isOpen, onClose, onSubmitSuccess, initialFaci
                     localGovernmentArea: formData.lga,
                     address: formData.streetName,
                     receiptId: ref,
-                    facilityId: facilityId || '64f8b6d82f2e4c4b1c7e92a1',
+                    facilityId: response?.facilityId || facilityId,
                     transactionReference: ref
                 };
-                console.log("Submitting application with payload:", payload);
                 const { data } = await api.post("/facility-managers/smart-bin/applications", payload);
 
                 if (data.success || data.succeeded) {
-                    setNotification({ type: 'success', message: 'Submitted successfully!' });
+                    clearPendingPayment('facilitymgr');
+                    setNotification({ type: 'success', message: 'Payment successful. Application submitted!' });
                     // Notify parent of success and close
                     onSubmitSuccess();
                 } else {
                     console.error("Error submitting application:", data.message);
-                    const errMsg = formatErrorMessage(data.message) || "Error submitting application";
-                    setNotification({ type: 'error', message: errMsg });
-                    handleBack(); // Go back to form/payment selection
+                    keepPayment(formatErrorMessage(data.message) || "unknown error");
                 }
             } catch (error) {
                 console.error("API Error submitting application:", error);
-                const errMsg = formatErrorMessage(error.response?.data?.message) || error.message || "Network error or server issue. Please try again.";
-                setNotification({ type: 'error', message: errMsg });
-                handleBack(); // Go back to form/payment selection
+                keepPayment(formatErrorMessage(error.response?.data?.message) || error.message || "server error");
             }
         } else {
             console.error("Payment response missing required fields", { ref, amount, channel });
@@ -387,9 +400,9 @@ const SmartBinApplicationForm = ({ isOpen, onClose, onSubmitSuccess, initialFaci
             if (data.success || data.succeeded) {
                 const successRef = (data.message && data.message.includes('|'))
                     ? data.message.split('|')[1]
-                    : (data.data?.reference || data.data?.transactionReference || data.data?.transRef || 'N/A');
+                    : (data.data?.reference || data.data?.transactionReference || data.data?.transRef || `WALLET-${Date.now()}`);
+                // handlePayment reports the outcome; don't overwrite a failed submission with "Payment successful"
                 await handlePayment({ reference: successRef, channel: "wallet" });
-                setNotification({ type: 'success', message: 'Payment successful!' });
             } else {
                 console.error("Wallet payment failed:", data.message);
                 const errMsg = formatErrorMessage(data.message) || "Error processing wallet payment";

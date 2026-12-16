@@ -13,6 +13,12 @@ export default function ForgotPassword() {
   const setToken = useAuthStore((state) => state.setToken);
 
   const [notification, setNotification] = useState(null);
+  // Error shown as text under the form; the notification pop-up disappears, this stays until the user edits or retries
+  const [formError, setFormError] = useState("");
+  useEffect(() => {
+    if (notification?.type === "error") setFormError(notification.message);
+    else if (notification?.type === "success") setFormError("");
+  }, [notification]);
 
   const clearNotification = () => {
     setNotification(null);
@@ -39,6 +45,7 @@ export default function ForgotPassword() {
   //   };
 
   const handleSubmit = async (e) => {
+    setFormError("");
     e.preventDefault();
 
     if (!email || !userType) {
@@ -218,7 +225,7 @@ export default function ForgotPassword() {
                         name="userType"
                         value={type.value}
                         checked={isSelected}
-                        onChange={(e) => setUserType(e.target.value)}
+                        onChange={(e) => { setUserType(e.target.value); setFormError(""); }}
                         className="hidden"
                         aria-labelledby={`${type.value}-label-userType`}
                       />
@@ -246,7 +253,7 @@ export default function ForgotPassword() {
                 name="email"
                 type="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => { setEmail(e.target.value); setFormError(""); }}
                 className="w-full border border-zinc-300 rounded-xl px-4 bg-white py-3 pr-10 focus:outline-none focus:ring-2 focus:ring-green-600"
                 placeholder="example@email.com"
               />
@@ -275,6 +282,12 @@ export default function ForgotPassword() {
             >
               {isLoading ? "Sending code..." : "Submit"}
             </button>
+
+            {formError && (
+              <p role="alert" className="mt-3 text-sm text-red-600">
+                {formError}
+              </p>
+            )}
 
             {/* Forgot password */}
             <NavLink to="/" className="text-green-700  block">

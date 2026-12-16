@@ -39,18 +39,39 @@ function AppManager() {
             console.log("Fetched data:", data);
             
             // const { data } = await api.get(`/SmartBin/tracking-details?id=${currentId}`);
-            if (data.succeeded) {
-                const enhancedTrackingInfos = data.data.trackInfos.map((event, index, arr) => ({
+            // The record comes nested as data.data.data (older responses had it at data.data)
+            const app = data?.data?.data || data?.data;
+            if ((data?.success || data?.succeeded) && app) {
+                // This endpoint returns applicationHistory (status, timestamp, description) rather than trackInfos
+                const events = Array.isArray(app.trackInfos) && app.trackInfos.length
+                    ? app.trackInfos
+                    : (app.applicationHistory || []).map((h) => ({
+                        statusName: String(h.status || '').toUpperCase(),
+                        date: h.timestamp,
+                        description: h.description,
+                    }));
+                // Fall back to the per-stage dates when there's no history
+                if (!events.length) {
+                    [['PENDING', app.datePending], ['INVENTORY', app.dateAddedToInventory], ['ASSIGNED', app.dateAssigned],
+                     ['DELIVERED', app.dateDelivered], ['ACTIVATED', app.dateActivated]]
+                        .filter(([, date]) => date)
+                        .forEach(([statusName, date]) => events.push({ statusName, date }));
+                }
+                const enhancedTrackingInfos = events.map((event, index, arr) => ({
                     ...event,
                     isCurrent: index === arr.length - 1,
                     isCompleted: event.statusName?.toLowerCase() === 'delivered'
                 }));
 
                 setOrderDetails({
-                    ...data.data,
+                    ...app,
+                    orderID: app.orderID || app.orderId || app.binId || app.transactionReference || app._id,
+                    processDate: app.processDate || app.createdAt,
+                    // customerName comes back as "Name  email"; show just the name
+                    customerName: (app.customerName || '').split(/\s{2,}/)[0].trim() || app.tenantName || app.email || '-',
+                    customerAddress: app.customerAddress || [app.flatNumber && `Flat ${app.flatNumber}`, app.address, app.lga].filter(Boolean).join(', ') || '-',
                     trackInfos: enhancedTrackingInfos
                 });
-                console.log(orderDetails);
             }
         } catch (error) {
             console.log("error", error);
@@ -102,7 +123,7 @@ function AppManager() {
             const delivery = formatDelivery(item.date);
             return `${descriptions[item.statusName]} on ${delivery}`;
         }
-        return descriptions[item.statusName];
+        return item.description || descriptions[item.statusName];
     }
 
     const getStatusBadgeClasses = (status) => {

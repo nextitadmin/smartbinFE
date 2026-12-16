@@ -10,6 +10,12 @@ const EmailVerification = () => {
   const inputs = useRef([]);
   const navigate = useNavigate();
   const [notification, setNotification] = useState(null);
+  // Error shown as text under the form; the notification pop-up disappears, this stays until the user edits or retries
+  const [formError, setFormError] = useState("");
+  useEffect(() => {
+    if (notification?.type === "error") setFormError(notification.message);
+    else if (notification?.type === "success") setFormError("");
+  }, [notification]);
   const setToken = useAuthStore((state) => state.setToken);
   const setBearerToken = useTokenStore((state) => state.setBearerToken);
 
@@ -33,6 +39,7 @@ const EmailVerification = () => {
   }, [notification]);
 
   const handleChange = (e, index) => {
+    setFormError("");
     const val = e.target.value.replace(/\D/, ""); // Only digits
     const newCode = [...code];
     newCode[index] = val;
@@ -69,6 +76,7 @@ const EmailVerification = () => {
   }, []);
 
   const handleSubmit = async () => {
+    setFormError("");
     if (!userType) {
       setNotification({ type: "error", message: "User type not found." });
       return;
@@ -139,6 +147,7 @@ const EmailVerification = () => {
 
   // Resending OTP
   const handleResend = async () => {
+    setFormError("");
     if (!userType) {
       setNotification({ type: "error", message: "User type not found." });
       return;
@@ -237,6 +246,12 @@ const EmailVerification = () => {
               >
                 Continue
               </button>
+
+              {formError && (
+                <p role="alert" className="mt-3 text-sm text-red-600">
+                  {formError}
+                </p>
+              )}
 
               <div className="flex justify-between text-sm text-zinc-700">
                 <p>

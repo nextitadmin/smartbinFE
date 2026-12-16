@@ -23,7 +23,8 @@ const ServiceConfigNav = () => {
 
 
             {/* Sidebar */}
-            <div className="flex flex-row gap-4 my-2  w-full py-4 border-zinc-200 ">
+            {/* Tabs scroll sideways on narrow screens instead of pushing past the edge */}
+            <div className="flex flex-row gap-1 sm:gap-4 my-2 w-full py-4 border-zinc-200 overflow-x-auto whitespace-nowrap [&>a]:shrink-0">
                 <NavLink
                     to="/service">
                     <p className={`items-left text-sm lg:text-md justify-start p-2 ${location.pathname === '/service' ? 'text-green-700 border-b-2  border-green-700' : 'text-zinc-700'}`}>

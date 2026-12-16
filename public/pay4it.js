@@ -386,103 +386,91 @@
           )
             seerbitGetClose();
         } else seerbitGetClose();
-      } else if (message.data === "received") true;
-      // _.background.style.visibility = "hidden";
-      // document.getElementById("seerbit-loader").style.display = "none";
-      else if (message.origin === url) seerbitGetCallback(message.data);
+      } else if (message.data === "received") {
+        return true;
+      } else if (
+        message.origin === _.url ||
+        (message.origin && (message.origin.includes("pay4it") || message.origin.includes("seerbit")))
+      ) {
+        seerbitGetCallback(message.data);
+      }
     }
     function removeElement(element) {
       element.parentNode.removeChild(element);
     }
     function seerbitGetClose() {
-      document.querySelector("iframe#seerbit-frame").style.display = "none";
-      document.querySelector("iframe#seerbit-framex").style.display = "none";
-      // document.querySelector('iframe#seerbit-frame').remove()
+      var frame1 = document.querySelector("iframe#seerbit-frame");
+      if (frame1) frame1.style.display = "none";
+      var frame2 = document.querySelector("iframe#seerbit-framex");
+      if (frame2) frame2.style.display = "none";
       if (_.closeSB) _.closeSB("close");
     }
 
     function seerbitEvents(message) {
       if (_.events) _.events(message);
     }
-    postMessage;
+
     function isClose() {
-      // document.querySelector("iframe#seerbit-frame").src = this.config.url;
-      document.querySelector("iframe#seerbit-frame").style.display = "none";
-      document.querySelector("iframe#seerbit-framex").style.display = "none";
-      // document.querySelector("iframe#seerbit-frame").src = this.config.url;
-      // document.querySelector('iframe#seerbit-frame').remove()
+      var frame1 = document.querySelector("iframe#seerbit-frame");
+      if (frame1) frame1.style.display = "none";
+      var frame2 = document.querySelector("iframe#seerbit-framex");
+      if (frame2) frame2.style.display = "none";
     }
 
     function seerbitGetCallback(message) {
-      // if (message.data.code === '00') {
-      //     if (_.callback) {
-      //         _.callback(message.data, isClose);
-      //         _.getStatus && _.getStatus({ status: 'successful' });
-      //     }
-      // } else {
-      //     if (_.getStatus) {
-      //         _.getStatus && _.getStatus(message.data);
-      //     }
-      // }
+      console.log("Pay4It seerbitGetCallback message received:", message);
 
-      if (
-        (_.callback && message && message.data && message.data.code === "00" && !_.close_on_success) ||
-        /^((ftp|http|https):\/\/)|www\.?([a-zA-Z]+)\.([a-zA-Z]{2,})$/i.test(
-          message.data
-        )
-      ) {
-        _.callback(message.data, isClose);
+      var payload = (message && message.data) ? message.data : message;
+      var code = (payload && payload.code) || (message && message.code);
+      var statusMsg = (payload && (payload.message || payload.status)) || (message && (message.message || message.status));
+
+      var isSuccessful =
+        code === "00" ||
+        statusMsg === "Successful" ||
+        statusMsg === "APPROVED" ||
+        statusMsg === "Approved by Financial Institution" ||
+        statusMsg === "SUCCESS" ||
+        statusMsg === "success";
+
+      if (_.callback && isSuccessful) {
+        _.callback(payload, isClose);
       }
 
       if (
-        message &&
-        message.data &&
-        (message.data.message === "Successful" ||
-          message.data.message === "APPROVED" ||
-          message.data.message === "Approved by Financial Institution") &&
-        message.data.code === "00" &&
+        isSuccessful &&
+        payload &&
         /^((ftp|http|https):\/\/)|www\.?([a-zA-Z]+)\.([a-zA-Z]{2,})$/i.test(
-          message.data.payments.callbackurl ||
+          (payload.payments && payload.payments.callbackurl) ||
+          payload.callbackurl ||
           message.callbackurl ||
-          message.data.callbackurl
+          ""
         )
       ) {
-        // alert('v2-test');
+        var callbackDest =
+          (payload.payments && payload.payments.callbackurl) ||
+          payload.callbackurl ||
+          message.callbackurl;
+        var linkingRef =
+          (payload.payments && (payload.payments.linkingreference || payload.payments.gatewayref)) ||
+          payload.linkingreference ||
+          "";
+        var txRef =
+          (payload.payments && (payload.payments.reference || payload.payments.paymentReference)) ||
+          payload.reference ||
+          "";
+
         setTimeout(function () {
           window.location.href =
-            (message.data.callbackurl ||
-              message.data.payments.callbackurl ||
-              message.callbackurl) +
+            callbackDest +
             "?linkingreference=" +
-            (message.data.linkingreference ||
-              message.data.payments.gatewayref ||
-              message.data.payments.linkingreference) +
+            linkingRef +
             "&code=" +
-            message.data.code +
+            (code || "00") +
             "&message=" +
-            message.data.message +
+            encodeURIComponent(statusMsg || "Successful") +
             "&reference=" +
-            (message.data.reference ||
-              message.data.payments.reference ||
-              message.data.payments.paymentReference);
-        }, 5000);
-      }
-
-      if (
-        _.close_on_success &&
-        message &&
-        message.data &&
-        message.data.code === "00" &&
-        !/^((ftp|http|https):\/\/)|www\.?([a-zA-Z]+)\.([a-zA-Z]{2,})$/i.test(
-          message.data.payments.callbackurl ||
-          message.callbackurl ||
-          message.data.callbackurl
-        )
-      ) {
-        setTimeout(function () {
-          _.callback && _.callback(message.data, isClose);
-          isClose();
-        }, 3000);
+            txRef;
+        }, 2000);
       }
     }
   };
