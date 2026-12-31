@@ -264,7 +264,7 @@ const SmartBinApplicationForm = ({ onClose, onSubmitSuccess }) => {
             // Prepare payload for wallet payment matching the Swagger schema
             const walletPayload = {
                 amount: Number(smartBinAmount),
-                // reference: transactionReference
+                reference: transactionReference,
             };
 
             console.log("Initiating wallet payment with payload:", walletPayload); // Log request payload

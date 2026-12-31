@@ -81,31 +81,51 @@ const SmartBinReport = () => {
                 setReportData({ items: [] });
                 setNotification({ show: true, type: 'error', message: 'No bin report found in localStorage.' });
                 return;
-        }
+            }
+
             const { data } = await api.get(`/corporate/reports/${binData}`);
-            if (data.success) {
-                const reportsData = data.data.data.map((item, index) => ({
-                    sn : index + 1,
-                    id : item.orderId,
-                    orderId : item.orderId,
-                    date : item.dateRequested,
-                    address : item.address,
-                    branch : item.branch,
-                    status : item.status.toUpperCase(),
+            if (data.success || data.succeeded) {
+                const report = data.data || {};
+                const payload = report.data || {};
+                const records = Array.isArray(payload)
+                    ? payload
+                    : (payload.records || []);
+
+                const reportsData = records.map((item, index) => ({
+                    sn: index + 1,
+                    id: item.orderId,
+                    orderId: item.orderId,
+                    date: item.dateRequested,
+                    address: item.address,
+                    branch: item.branch,
+                    status: String(item.status || '').toUpperCase(),
                 }));
 
                 setReportData({
-                reportTitle: data.data.reportName || "",
-                reportPeriod: formatPeriodArrow(data.data.period) || " ",
-                generatedDate: data.data.generatedAt,
-                totalBinsOrdered: reportsData.length,
-                items: reportsData
-        });
+                    reportTitle: report.reportName || "",
+                    reportPeriod: formatPeriodArrow(report.period) || " ",
+                    generatedDate: report.generatedAt,
+                    totalBinsOrdered: payload.totalApplications ?? reportsData.length,
+                    items: reportsData
+                });
+            } else {
+                setReportData({ items: [] });
+                setNotification({
+                    show: true,
+                    type: 'error',
+                    message: data.message || 'Failed to load bin report.',
+                });
             }
-            setIsLoading(false);
         } catch (error) {
             setReportData({ items: [] });
+            setNotification({
+                show: true,
+                type: 'error',
+                message: error?.response?.data?.message || error.message || 'Failed to load bin report.',
+            });
             console.log("Error is ", error)
+        } finally {
+            setIsLoading(false);
         }
     }
     useEffect(() => {

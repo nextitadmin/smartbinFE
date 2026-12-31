@@ -12,7 +12,7 @@ const Sidebar = ({ addkey }) => {
         { label: 'Application Manager', icon: DocumentIcon, route: { routes: ['/appmanager', '/applyforsmartbin'], main: '/applyforsmartbin' } },
         { label: 'Waste Management', icon: WasteIcon, route: { routes: ['/wm', "/wastes"], main: '/wastes' } },
         { label: 'Bills', icon: BillIcon, route: { routes: ['/billconfirm', "/bills"], main: '/bills' } },
-        { label: 'Payment', icon: PaymentIcon, route: { routes: ['/payments', '/receipts', '/wallet'], main: '/payments' } },
+        { label: 'Payment', icon: PaymentIcon, route: { routes: ['/payments', '/receipts', '/receipt', '/wallet'], main: '/payments' } },
         { label: 'Report', icon: ReportIcon, route: { routes: ['/reports', '/paymentreport', '/wastereport', '/smartbinreport'], main: '/reports' } },
         { label: 'Service Configuration', icon: SettingsIcon, route: { routes: ['/service', '/notifications-settings', '/helpandsupport', "/subscription-settings"], main: '/service' } },
         { label: 'KYC Application', icon: UserIcon, route: { routes: ['/newkycapplication', '/kycapplication'], main: '/newkycapplication' } },

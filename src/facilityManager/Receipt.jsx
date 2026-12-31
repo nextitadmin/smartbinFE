@@ -4,6 +4,8 @@ import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import api from '../api/axiosConfig';
 import useFacilityMgrStore from '../store/useFacilityMgrStore';
+import Sidebar from '../components/FacilityMgrSideBar';
+import Topbar from '../components/FacilityMgrTopBar';
 
 // Helper function to convert number to words (Nigerian Naira)
 const numberToWordsNaira = (num) => {
@@ -137,13 +139,18 @@ const ReceiptPage = () => {
 
     return (
         <div>
+            <div className="flex sans h-screen">
+                <Sidebar addkey="1" />
+                <div className="flex-1 bg-zinc-100 min-h-screen overflow-y-auto">
+                    <Topbar />
+                    <div className="bg-white min-h-full">
 
-            <div className='flex justify-between w-full px-4 sm:px-10 lg:px-20'>
+            <div className='flex justify-between w-full px-4 sm:px-8 lg:px-10'>
 
 
                 <button
                     onClick={goBack}
-                    className="mt-8  hover:bg-[#f4f4f4] text-[#555] font-semibold transition duration-150 ease-in-out flex p-4 focus:outline-none focus:ring-2 focus:ring-[#16a34a] focus:ring-opacity-50"
+                    className="mt-4  hover:bg-[#f4f4f4] text-[#555] font-semibold transition duration-150 ease-in-out flex p-4 focus:outline-none focus:ring-2 focus:ring-[#16a34a] focus:ring-opacity-50"
 
                 >
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="size-6">
@@ -156,7 +163,7 @@ const ReceiptPage = () => {
                 {/* Download Button */}
                 <button
                     onClick={handleDownloadPdf}
-                    className="mt-8 bg-[#15803d] hover:bg-[#16a34a] text-[#ffffff] font-semibold   rounded-lg shadow-md transition duration-150 ease-in-out flex p-4 focus:outline-none focus:ring-2 focus:ring-[#16a34a] focus:ring-opacity-50"
+                    className="mt-4 bg-[#15803d] hover:bg-[#16a34a] text-[#ffffff] font-semibold   rounded-lg shadow-md transition duration-150 ease-in-out flex p-4 focus:outline-none focus:ring-2 focus:ring-[#16a34a] focus:ring-opacity-50"
                 >
                     <span className='px-2'> Download</span>
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="size-6">
@@ -166,8 +173,8 @@ const ReceiptPage = () => {
                 </button>
             </div>
 
-            <div className=" p-4 sm:p-8 flex flex-col items-center min-h-screen font-sans">
-                <div ref={receiptRef} className="w-full max-w-2xl bg-[#ffffff]  rounded-lg p-8 ">
+            <div className=" p-4 sm:p-8 flex flex-col items-center font-sans">
+                <div ref={receiptRef} className="w-full max-w-3xl bg-[#ffffff]  rounded-lg p-8 ">
                     {/* Header Section */}
                     <div className="flex flex-col items-center mb-6 text-center bg-[#F2F5F9] py-6 rounded-2xl -mx-2">
                         <img src="/images/sealLogo.svg" alt="Lagos Seal" className="h-18 mb-1 p-2" />
@@ -187,16 +194,30 @@ const ReceiptPage = () => {
                     </h1>
 
                     {/* Details Section */}
-                    <div className="flex flex-wrap justify-between mb-6 sm:mb-8 text-xs sm:text-sm text-[#3f3f46]">
-                        <div className="w-full sm:w-1/2 mb-2 sm:mb-0 pr-0 sm:pr-2">
-                            <p className='font-bold py-2'><span className="font-medium">Received From :</span> {receiptData.recipientName}</p>
-                            <p className='font-bold py-2'><span className="font-medium">Payment ID :</span> {receiptData.paymentId}</p>
-                            <p className='font-bold py-2'><span className="font-medium">Phone number :</span> {receiptData.phoneNumber}</p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-10 gap-y-4 mb-6 sm:mb-8 text-xs sm:text-sm text-[#3f3f46]">
+                        <div className="space-y-4">
+                            <div>
+                                <p className="font-medium">Received From</p>
+                                <p className="font-bold mt-1">{receiptData.recipientName}</p>
+                            </div>
+                            <div>
+                                <p className="font-medium">Payment ID</p>
+                                <p className="font-bold mt-1 break-all">{receiptData.paymentId}</p>
+                            </div>
+                            <div>
+                                <p className="font-medium">Phone number</p>
+                                <p className="font-bold mt-1">{receiptData.phoneNumber}</p>
+                            </div>
                         </div>
-                        <div className="w-full sm:w-1/2 text-left sm:text-right pl-0 sm:pl-2">
-                            <p className='font-bold py-2'><span className="font-medium">Transaction ID :</span> {receiptData.transactionId}</p>
-                            <p className='font-bold py-2'><span className="font-medium">Transaction ref :</span> {receiptData.transactionRef}</p>
-                            <p className='font-bold py-2'><span className="font-medium">Transaction Date :</span> {receiptData.transactionDate}</p>
+                        <div className="space-y-4 sm:text-right">
+                            <div>
+                                <p className="font-medium">Transaction ref</p>
+                                <p className="font-bold mt-1 break-all">{receiptData.transactionRef}</p>
+                            </div>
+                            <div>
+                                <p className="font-medium">Transaction Date</p>
+                                <p className="font-bold mt-1">{receiptData.transactionDate}</p>
+                            </div>
                         </div>
                     </div>
 
@@ -235,7 +256,8 @@ const ReceiptPage = () => {
 
                     {/* Amount in Words */}
                     <div className="mt-6 sm:mt-8 sm:mb-8 text-xs sm:text-sm pt-20 pb-4 border-b border-[#D7DAE0] text-[#3f3f46]">
-                        <p className='font-bold'><span className="font-medium">Amount in Words : </span>{amountInWords}</p>
+                        <p className="font-medium">Amount in Words</p>
+                        <p className="font-bold mt-1">{amountInWords}</p>
                     </div>
 
                     {/* Footer Section */}
@@ -253,6 +275,9 @@ const ReceiptPage = () => {
 
             </div>
 
+                    </div>
+                </div>
+            </div>
         </div>
 
     );

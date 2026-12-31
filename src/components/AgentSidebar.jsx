@@ -14,7 +14,7 @@ const Sidebar = ({ addkey }) => {
         // { label: 'Waste Management', icon: WasteIcon, route: { routes: ['/wm', "/wastes"], main: '/wastes' } },
         // { label: 'Bills', icon: BillIcon, route: { routes: ['/billconfirm', "/bills"], main: '/bills' } },
 
-        { label: 'Payment', icon: PaymentIcon, route: { routes: ['/payments', '/receipts', '/wallet'], main: '/payments' } },
+        { label: 'Payment', icon: PaymentIcon, route: { routes: ['/payments', '/receipts', '/receipt', '/wallet'], main: '/payments' } },
         { label: 'Report', icon: ReportIcon, route: { routes: ['/reports'], main: '/reports' } },
         { label: 'KYC Application', icon: UserIcon, route: { routes: ['/newkycapplication', '/kycapplication'], main: '/newkycapplication' } },
         { label: 'Team Members', icon: TeamIcon, route: { routes: ['/team-members'], main: '/team-members' } },
