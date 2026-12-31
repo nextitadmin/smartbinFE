@@ -8,6 +8,7 @@ import Pay4ItButton from '../components/Pay4ItButton';
 import useAuthStore from '../store/authStore';
 import useFacilityMgrStore from '../store/useFacilityMgrStore';
 import PaymentMethodModal from '../components/PaymentMethodModal';
+import useSmartBinAmount from '../hooks/useSmartBinAmount';
 
 const CheckIcon = ({ className = "h-5 w-5" }) => (
     <svg
@@ -62,8 +63,7 @@ const SmartBinTableCard = () => {
     const [isCustomerOpen, setIsCustomerOpen] = useState(false);
     const [isCustomerListOpen, setIsCustomerListOpen] = useState(false);
 
-    // Fixed smart bin application fee (was the wallet balance / amountToDebit from GET /wallets)
-    const smartBinAmount = 5000;
+    const smartBinAmount = useSmartBinAmount();
     const [facilityId, setFacilityId] = useState('');
     const [debitType, setDebitType] = useState("");
     const [currentDataId, setCurrentDataId] = useState("");

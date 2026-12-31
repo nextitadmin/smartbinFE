@@ -5,6 +5,7 @@ import useResidentStore from '../store/useResidentStore';
 import useAuthStore from '../store/authStore';
 import Pay4ItButton from './Pay4ItButton'; // Make sure the path is correct
 import PaymentMethodModal from './PaymentMethodModal';
+import useSmartBinAmount from '../hooks/useSmartBinAmount';
 
 const SmartBinApplicationForm = ({ onClose, onSubmitSuccess }) => {
     const Resident = useResidentStore.getState().residentInfo;
@@ -35,8 +36,7 @@ const SmartBinApplicationForm = ({ onClose, onSubmitSuccess }) => {
         lgas: [], // Will be populated by fetchLga
         lawmaCustomerTypes: ['New', 'Returning']
     });
-    // Fixed smart bin application fee
-    const smartBinAmount = 5000;
+    const smartBinAmount = useSmartBinAmount();
     const [debitType, setDebitType] = useState("");
     const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
     const [selectedPaymentMethod, setSelectedPaymentMethod] = useState('card');
@@ -180,7 +180,7 @@ const SmartBinApplicationForm = ({ onClose, onSubmitSuccess }) => {
 
                 houseName: "none",
                 buildingName: "none",
-                amount: "10000"
+                amount: smartBinAmount
 
                 // Note: paymentMethod, amount, transactionReference are NOT included here yet
             };

@@ -8,7 +8,21 @@ import Pay4ItButton from '../components/Pay4ItButton';
 import useAuthStore from '../store/authStore';
 import SmartBinApplicationForm from '../components/CorporateSmartBinApplicationForm';
 import PaymentMethodModal from '../components/PaymentMethodModal';
+import useSmartBinAmount from '../hooks/useSmartBinAmount';
 import { exportToCSV } from '../utils/exportHelper';
+
+const PAID_PAYMENT_STATUSES = new Set(['successful', 'paid', 'completed']);
+
+const normalizeApplicationPaymentStatus = (status) => {
+    const normalized = String(status || 'unpaid').trim().toLowerCase();
+    // Unpaid Smart Bin applications are stored with a pending placeholder transaction.
+    // Treat that as unpaid so the user can still complete payment.
+    if (!normalized || normalized === 'pending') return 'unpaid';
+    return normalized;
+};
+
+const isPaidPaymentStatus = (status) =>
+    PAID_PAYMENT_STATUSES.has(String(status || '').trim().toLowerCase());
 
 const SmartBinApplication = () => {
     // --- State ---
@@ -37,7 +51,7 @@ const SmartBinApplication = () => {
     const [isApplyFormModalOpen, setIsApplyFormModalOpen] = useState(false);
     const [notification, setNotification] = useState(null); // { type: 'success' | 'error', message: string } | null
     const Corporate = useCorporateStore.getState().corporateInfo;
-    const [pickUpAmount, setPickUpAmount] = useState(5000);
+    const pickUpAmount = useSmartBinAmount();
     const [debitType, setDebitType] = useState(''); // 'wallet' or 'smartbin'
     const [isLoading, setIsLoading] = useState(false); // Loading state for fetchData
 
@@ -186,7 +200,7 @@ const SmartBinApplication = () => {
                     deliveredDate: item?.deliveredDate,
                     deliveredBy: item?.deliveredBy,
                     approvedDate: item?.approvedDate,
-                    paymentStatus: item.paymentStatus || 'unpaid', // Add payment status
+                    paymentStatus: normalizeApplicationPaymentStatus(item.paymentStatus),
                     transactionReference: item.transactionReference
                 }));
 
@@ -252,7 +266,7 @@ const SmartBinApplication = () => {
 
                     return {
                         ...app,
-                        paymentStatus: status
+                        paymentStatus: normalizeApplicationPaymentStatus(status)
                     };
                 });
 
@@ -312,17 +326,17 @@ const SmartBinApplication = () => {
                 }
 
                 if (matchingPayment && matchingPayment.status) {
-                    return matchingPayment.status.toLowerCase();
+                    return normalizeApplicationPaymentStatus(matchingPayment.status);
                 }
 
-                return appData?.paymentStatus?.toLowerCase() || 'unpaid';
+                return normalizeApplicationPaymentStatus(appData?.paymentStatus);
             } else {
                 console.log('Failed to fetch payments:', data.message);
-                return appData?.paymentStatus?.toLowerCase() || 'unpaid';
+                return normalizeApplicationPaymentStatus(appData?.paymentStatus);
             }
         } catch (error) {
             console.error('Error checking payment status:', error);
-            return appData?.paymentStatus?.toLowerCase() || 'unpaid';
+            return normalizeApplicationPaymentStatus(appData?.paymentStatus);
         }
     };
 
@@ -1326,8 +1340,8 @@ const SmartBinApplication = () => {
                             <p onClick={() => setViewApplicationModal(true)} className='p-2 cursor-pointer hover:bg-gray-100 rounded'>View</p>
                             <p className='p-2 cursor-pointer hover:bg-gray-100 rounded' onClick={() => handleTrack()}>Track application</p>
 
-                            {/* Show Cancel and Pay Now for unpaid or abandoned applications */}
-                            {(appDetails?.paymentStatus === 'unpaid' || !appDetails?.paymentStatus || appDetails?.paymentStatus === 'abandoned') && (
+                            {/* Unpaid, pending, abandoned, and failed applications can still be paid */}
+                            {!isPaidPaymentStatus(appDetails?.paymentStatus) && (
                                 <>
                                     <p
                                         className='text-red-600 p-2 cursor-pointer hover:bg-red-50 rounded'
@@ -1344,27 +1358,9 @@ const SmartBinApplication = () => {
                                 </>
                             )}
 
-                            {/* Show Retry Payment for failed payments */}
-                            {appDetails?.paymentStatus === 'failed' && (
-                                <p
-                                    className='text-blue-600 p-2 cursor-pointer hover:bg-blue-50 rounded'
-                                    onClick={() => handleRetryPayment(currentDataId)}
-                                >
-                                    Retry Payment
-                                </p>
-                            )}
-
-                            {/* Show payment status for successful / paid applications */}
-                            {(appDetails?.paymentStatus === 'successful' || appDetails?.paymentStatus === 'paid' || appDetails?.paymentStatus === 'completed') && (
+                            {isPaidPaymentStatus(appDetails?.paymentStatus) && (
                                 <p className='text-green-600 p-2 cursor-pointer bg-green-50 rounded font-medium'>
                                     ✓ Payment Successful
-                                </p>
-                            )}
-
-                            {/* Show pending status for pending payments */}
-                            {appDetails?.paymentStatus === 'pending' && (
-                                <p className='text-yellow-600 p-2 cursor-pointer bg-yellow-50 rounded font-medium'>
-                                    ⏳ Payment Pending
                                 </p>
                             )}
 

@@ -9,6 +9,7 @@ import useAuthStore from '../store/authStore';
 import useAgentStore from '../store/useAgentStore';
 import { exportToCSV } from '../utils/exportHelper';
 import PaymentMethodModal from '../components/PaymentMethodModal';
+import useSmartBinAmount from '../hooks/useSmartBinAmount';
 
 // ─── Icons ───────────────────────────────────────────────────────────────────
 
@@ -115,9 +116,7 @@ const SmartBinApplication = () => {
     const [notification, setNotification] = useState(null);
 
     // ── Payment ──
-    // Fixed smart bin application fee (no longer taken from /agents/wallets amountToDebit)
-    const SMART_BIN_AMOUNT = 5000;
-    const smartBinAmount = SMART_BIN_AMOUNT;
+    const smartBinAmount = useSmartBinAmount();
     const [debitType, setDebitType] = useState('');
     const [selectedPaymentMethod, setSelectedPaymentMethod] = useState('card');
     const paymentOptions = [{ id: 'card', text: 'Pay by card/bank/transfer', icon: AlatIcon }];

@@ -5,6 +5,7 @@ import api from '../api/axiosConfig';
 import useAuthStore from '../store/authStore';
 import Pay4ItButton from '../components/Pay4ItButton';
 import PaymentMethodModal from '../components/PaymentMethodModal';
+import useSmartBinAmount from '../hooks/useSmartBinAmount';
 
 // --- Icon Components (if not imported from elsewhere) ---
 const CloseIcon = ({ className = 'w-5 h-5' }) => (
@@ -56,8 +57,7 @@ const SmartBinApplicationForm = ({ isOpen, onClose, onSubmitSuccess, initialFaci
     const [selfRequest, setSelfRequest] = useState(true);
     const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
     const [selectedPaymentMethod, setSelectedPaymentMethod] = useState('card');
-    // Fixed smart bin application fee (was amountToDebit from GET /facility-managers/wallets)
-    const smartBinAmount = 5000;
+    const smartBinAmount = useSmartBinAmount();
     const [facilityId, setFacilityId] = useState('');
     const [debitType, setDebitType] = useState("");
     const [notification, setNotification] = useState(null);

@@ -115,10 +115,12 @@ const PaymentMethodModal = ({
   const isWalletSelected = selectedMethod === walletMethodId;
   const isCardSelected = selectedMethod === cardMethodId;
   const hasInsufficientBalance =
-    isWalletSelected &&
+    !isBalanceLoading &&
     resolvedBalance !== null &&
     resolvedBalance !== undefined &&
+    payableAmount > 0 &&
     resolvedBalance < payableAmount;
+  const walletDisabled = disabled || hasInsufficientBalance;
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -153,6 +155,13 @@ const PaymentMethodModal = ({
       cancelled = true;
     };
   }, [isOpen, walletBalance]);
+
+  useEffect(() => {
+    if (!isOpen || !hasInsufficientBalance || selectedMethod !== walletMethodId) {
+      return;
+    }
+    onSelectMethod(cardMethodId);
+  }, [isOpen, hasInsufficientBalance, selectedMethod, walletMethodId, cardMethodId, onSelectMethod]);
 
   const balanceLabel = useMemo(() => {
     if (isBalanceLoading) return "Checking balance...";
@@ -207,16 +216,21 @@ const PaymentMethodModal = ({
 
           <button
             type="button"
-            disabled={disabled}
-            onClick={() => onSelectMethod(walletMethodId)}
+            disabled={walletDisabled}
+            onClick={() => {
+              if (!walletDisabled) onSelectMethod(walletMethodId);
+            }}
+            aria-disabled={walletDisabled}
             className={`flex w-full items-center gap-4 rounded-xl border px-4 py-4 text-left transition ${
-              isWalletSelected
-                ? "border-green-700 bg-green-50"
-                : "border-zinc-200 hover:border-zinc-300"
+              walletDisabled
+                ? "cursor-not-allowed border-zinc-200 bg-zinc-50 opacity-70"
+                : isWalletSelected
+                  ? "border-green-700 bg-green-50"
+                  : "border-zinc-200 hover:border-zinc-300"
             }`}
           >
             <span className={`flex h-11 w-11 items-center justify-center rounded-full ${
-              isWalletSelected ? "bg-green-700 text-white" : "bg-zinc-100 text-zinc-700"
+              isWalletSelected && !walletDisabled ? "bg-green-700 text-white" : "bg-zinc-100 text-zinc-700"
             }`}>
               <WalletIcon />
             </span>
@@ -224,15 +238,25 @@ const PaymentMethodModal = ({
               <span className="block text-sm font-semibold text-zinc-800">Wallet</span>
               <span className={`block text-sm ${hasInsufficientBalance ? "text-red-600" : "text-zinc-500"}`}>
                 {balanceLabel}
-                {hasInsufficientBalance ? " · Insufficient balance" : ""}
               </span>
             </span>
             <span
               className={`h-5 w-5 rounded-full border ${
-                isWalletSelected ? "border-green-700 bg-green-700 shadow-[inset_0_0_0_3px_white]" : "border-zinc-300"
+                isWalletSelected && !walletDisabled
+                  ? "border-green-700 bg-green-700 shadow-[inset_0_0_0_3px_white]"
+                  : "border-zinc-300 bg-zinc-100"
               }`}
             />
           </button>
+
+          {hasInsufficientBalance ? (
+            <div
+              className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+              role="alert"
+            >
+              Insufficient wallet balance. Your wallet has {formatNaira(resolvedBalance)}, which is less than the {formatNaira(payableAmount)} required. Top up your wallet or pay with card or bank transfer.
+            </div>
+          ) : null}
 
           <button
             type="button"
