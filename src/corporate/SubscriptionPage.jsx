@@ -6,6 +6,7 @@ import Sidebar from '../components/Sidebar';
 import Topbar from '../components/CorporateTopBar';
 import ServiceConfigNav from '../components/ServiceConfigNav';
 import Pay4ItButton from '../components/Pay4ItButton'; // make sure this exists
+import PaymentMethodModal from '../components/PaymentMethodModal';
 
 const InlineLoader = ({ className = "w-5 h-5" }) => (
     <svg className={`animate-spin ${className}`} xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
@@ -845,125 +846,62 @@ function SubscriptionPage() {
                     </div>
                 )}
 
-                {/* Payment Modal */}
-                {isPaymentModalOpen && (
-                    <div
-                        className="fixed inset-0 bg-black/30 flex justify-center items-center z-50 p-4"
-                        onClick={() => closeModal("payment")}
-                    >
-                        <div
-                            className="bg-white rounded-xl w-full max-w-lg relative max-h-[90vh] overflow-y-auto"
-                            onClick={e => e.stopPropagation()}
+                <PaymentMethodModal
+                    isOpen={isPaymentModalOpen}
+                    amount={
+                        subscriptionPlans.find((item) => item.id === selectedSubscriptionPlan)?.originalPrice
+                            ? subscriptionPlans.find((item) => item.id === selectedSubscriptionPlan).originalPrice / 100
+                            : 0
+                    }
+                    description="Subscription payment"
+                    selectedMethod={selectedPaymentMethod}
+                    onSelectMethod={setSelectedPaymentMethod}
+                    onClose={() => closeModal("payment")}
+                    onBack={handleSubscriptionBack}
+                >
+                    {selectedPaymentMethod === "card" ? (
+                        <Pay4ItButton
+                            amount={
+                                subscriptionPlans.find((item) => item.id === selectedSubscriptionPlan)?.originalPrice ? (subscriptionPlans.find((item) => item.id === selectedSubscriptionPlan).originalPrice / 100) : 0
+                            }
+                            customerName={
+                                useCorporateStore.getState().corporateInfo.companyName ||
+                                "Corporate User"
+                            }
+                            email={
+                                useAuthStore.getState().email || "manifestomixx@gmail.com"
+                            }
+                            userType="corporate"
+                            customEndpoint="/corporate/wallets/charge"
+                            customPayload={{ paymentPurpose: "Subscription Application" }}
+                            onBeforePayment={checkSubscriptionBeforePayment}
+                            onSuccess={async (res) => {
+                                console.log("Pay4It subscription success:", res);
+                                const finalRef = res.reference || res.tranref;
+                                await handlePayment({
+                                    reference: finalRef,
+                                    channel: "wallet",
+                                    data: { reference: finalRef }
+                                });
+                                fetchSubscriptionStatus();
+                                setSuccessModalType('subscription');
+                                setShowSuccessModal(true);
+                            }}
+                            onClose={() => {
+                                console.log("Pay4It window closed");
+                            }}
+                            buttonText="Pay Now "
+                            buttonClassName="btn btn-primary w-full"
+                        />
+                    ) : (
+                        <button
+                            onClick={handlePaymentWithWallet}
+                            className="btn btn-primary w-full"
                         >
-                            <div className="flex justify-between items-center py-6 px-8 border-b border-zinc-200">
-                                <h3 className="text-lg font-semibold text-zinc-800">
-                                    Select Payment Method
-                                </h3>
-                                <button
-                                    onClick={() => closeModal("payment")}
-                                    aria-label="Close"
-                                    className="text-zinc-700 hover:text-red-600"
-                                >
-                                    <CloseIcon />
-                                </button>
-                            </div>
-                            <div className="py-6 px-8 space-y-4">
-                                <label className="px-6 py-4 rounded-lg flex items-center gap-4">
-                                    <WalletIcon />
-                                    <span className="text-sm font-medium text-zinc-800 flex-grow">
-                                        {`Pay from wallet (${subscriptionPlans
-                                            .find((item) => item.id === selectedSubscriptionPlan)
-                                            ?.price || "₦0.00"})`}
-                                    </span>
-                                    <input
-                                        type="radio"
-                                        name="paymentMethod"
-                                        id="wallet"
-                                        value="wallet"
-                                        checked={selectedPaymentMethod === "wallet"}
-                                        onChange={() => setSelectedPaymentMethod("wallet")}
-                                        className="custom-radio"
-                                    />
-                                </label>
-                                {paymentOptions.map((option) => {
-                                    const Icon = option.icon;
-                                    return (
-                                        <label
-                                            key={option.id}
-                                            className="px-6 py-4 rounded-lg flex items-center gap-4"
-                                        >
-                                            <Icon />
-                                            <span className="text-sm font-medium text-zinc-800 flex-grow">
-                                                {option.text}
-                                            </span>
-                                            <input
-                                                type="radio"
-                                                name="paymentMethod"
-                                                id={`payment_${option.id}`}
-                                                value={option.id}
-                                                checked={selectedPaymentMethod === option.id}
-                                                onChange={() => setSelectedPaymentMethod(option.id)}
-                                                className="custom-radio"
-                                            />
-                                        </label>
-                                    );
-                                })}
-                            </div>
-                            <div className="px-8 py-4 flex flex-col items-center gap-3">
-                                {selectedPaymentMethod === "card" ? (
-                                    <Pay4ItButton
-                                        amount={
-                                            subscriptionPlans.find((item) => item.id === selectedSubscriptionPlan)?.originalPrice ? (subscriptionPlans.find((item) => item.id === selectedSubscriptionPlan).originalPrice / 100) : 0
-                                        }
-                                        customerName={
-                                            useCorporateStore.getState().corporateInfo.companyName ||
-                                            "Corporate User"
-                                        }
-                                        email={
-                                            useAuthStore.getState().email || "manifestomixx@gmail.com"
-                                        }
-                                        userType="corporate"
-                                        customEndpoint="/corporate/wallets/charge"
-                                        customPayload={{ paymentPurpose: "Subscription Application" }}
-                                        onBeforePayment={checkSubscriptionBeforePayment}
-                                        onSuccess={async (res) => {
-
-                                            console.log("Pay4It subscription success:", res);
-                                            const finalRef = res.reference || res.tranref;
-                                            await handlePayment({
-                                                reference: finalRef,
-                                                channel: "wallet",
-                                                data: { reference: finalRef }
-                                            });
-                                            fetchSubscriptionStatus();
-                                            setSuccessModalType('subscription');
-                                            setShowSuccessModal(true);
-                                        }}
-                                        onClose={() => {
-                                            console.log("Pay4It window closed");
-                                        }}
-                                        buttonText="Pay Now "
-                                        buttonClassName="btn btn-primary w-full"
-                                    />
-
-                                ) : (
-                                    <button
-                                        onClick={handlePaymentWithWallet}
-                                        className="btn btn-primary w-full"
-                                    >
-                                        Make Payment
-                                    </button>
-                                )}
-                                <button
-                                    onClick={handleSubscriptionBack}
-                                    className="w-full text-center font-medium text-green-700 hover:text-green-900 py-2"
-                                >
-                                    Go back
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                )}
+                            Make Payment
+                        </button>
+                    )}
+                </PaymentMethodModal>
                 {/* Success Modal */}
                 {showSuccessModal && (
                     <div

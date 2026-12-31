@@ -6,7 +6,14 @@ import useAuthStore from "../store/authStore";
 import api from "../api/axiosConfig";
 import useCorporateStore from "../store/useCorporateStore";
 import Pay4ItButton from "../components/Pay4ItButton";
+import PaymentMethodModal from "../components/PaymentMethodModal";
 import AddBranchModal from "../components/AddBranch"
+import KoboAmountInput from "../components/KoboAmountInput";
+import {
+  formatTopUpNaira,
+  isValidTopUpKobo,
+  koboToNaira,
+} from "../utils/koboAmount";
 
 const AlatIcon = () => null;
 
@@ -74,11 +81,26 @@ const Dashboard = () => {
   const [isInsufficientBalance, setIsInsufficientBalance] = useState(false);
   const [showErrorModal, setShowErrorModal] = useState(false);
   const [successModalType, setSuccessModalType] = useState('topup'); // 'topup' or 'subscription'
-  const corporate = useCorporateStore.getState().corporateInfo;
+  const corporate = useCorporateStore((state) => state.corporateInfo);
   // Top Up Form State
   const [topUpAmount, setTopUpAmount] = useState("");
   const [chartDetails, setChartDetails] = useState([]);
-  const [dashboardDetails, setDashboardDetails] = useState({});
+  const [dashboardDetails, setDashboardDetails] = useState({
+    fullName: "",
+    outstandingBill: "₦0",
+    smartbinStatus: "none",
+    binApplications: 0,
+    walletBalance: "₦0",
+    estimatedSubscriptionFee: "₦0",
+    nextPickupDate: "N/A",
+    analyticsYear: new Date().getFullYear(),
+    totalDisposals: 0,
+    smartBinDetails: {
+      status: "N/A",
+      statusDescription: "",
+      formattedlastUpdatedDate: "N/A",
+    },
+  });
   // Payment modal data
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState("card");
   const paymentOptions = [
@@ -117,27 +139,58 @@ const Dashboard = () => {
 
   const fetchCorporate = async () => {
     try {
-      // Updated API endpoint
       const { data } = await api.get("/corporates/dashboard");
-      console.log("API call succeeded", data); // <-- Add this line
+      console.log("API call succeeded", data);
       if (data.success) {
+        const payload = data.data ?? {};
+        const monthlyBreakdown = payload.binDisposalAnalytics?.monthlyBreakdown ?? [];
+        const smartBinDetails = payload.smartBinDetails ?? {};
+
         setDashboardDetails({
-          outstandingBill: `₦${(
-            data.totalOutstandingBill ?? 0
+          fullName: payload.fullName ?? "",
+          outstandingBill: `₦${Number(
+            payload.totalOutstandingBill ?? 0
           ).toLocaleString()}`,
-          smartbinStatus: data.latestSmartbinStatus ?? "none",
-          binApplications: data.smartbinApplicationsCount ?? 0,
-          walletBalance: `₦${(data.walletBalance ?? 0).toLocaleString()}`,
-          estimatedSubscriptionFee: `₦${(
-            data.estimatedAnnualSubscription ?? 0
+          smartbinStatus:
+            payload.latestSmartbinStatus ?? smartBinDetails.status ?? "none",
+          binApplications: payload.smartbinApplicationsCount ?? 0,
+          walletBalance: `₦${Number(payload.walletBalance ?? 0).toLocaleString()}`,
+          estimatedSubscriptionFee: `₦${Number(
+            payload.estimatedAnnualSubscription ?? 0
           ).toLocaleString()}`,
           nextPickupDate:
-            typeof data.nextPickUpDate === "string"
-              ? data.nextPickUpDate
+            typeof payload.nextPickupDate === "string" &&
+            payload.nextPickupDate.trim()
+              ? payload.nextPickupDate
               : "N/A",
+          analyticsYear: payload.binDisposalAnalytics?.year ?? new Date().getFullYear(),
+          totalDisposals: payload.binDisposalAnalytics?.totalDisposals ?? 0,
+          smartBinDetails: {
+            smartbinId: smartBinDetails.smartbinId ?? null,
+            status: smartBinDetails.status ?? payload.latestSmartbinStatus ?? "N/A",
+            statusDescription:
+              smartBinDetails.statusDescription ?? "No application found",
+            lastUpdatedDate: smartBinDetails.lastUpdatedDate ?? "N/A",
+            formattedlastUpdatedDate:
+              smartBinDetails.formattedlastUpdatedDate ??
+              (smartBinDetails.lastUpdatedDate &&
+              smartBinDetails.lastUpdatedDate !== "N/A"
+                ? smartBinDetails.lastUpdatedDate
+                : "N/A"),
+          },
         });
-        // Chart data is not in the new response, so leaving chartDetails as empty array
-        // setChartDetails(data.data.disposalChart);
+
+        setChartDetails(
+          monthlyBreakdown.map((item) => ({
+            month: item.month,
+            wasteCount: item.count ?? item.wasteCount ?? 0,
+            totalWeight: item.totalWeight ?? 0,
+          }))
+        );
+
+        if (payload.walletBalance !== undefined) {
+          setWalletBalance(formatCurrency(payload.walletBalance));
+        }
       } else {
         setNotification({
           type: "error",
@@ -206,8 +259,10 @@ const Dashboard = () => {
       if (balance === null || balance === undefined) {
         try {
           const dashRes = await api.get("/corporates/dashboard");
-          if (dashRes.data?.success && dashRes.data?.walletBalance !== undefined) {
-            balance = dashRes.data.walletBalance;
+          const dashBalance =
+            dashRes.data?.data?.walletBalance ?? dashRes.data?.walletBalance;
+          if (dashRes.data?.success && dashBalance !== undefined) {
+            balance = dashBalance;
           }
         } catch (err) { }
       }
@@ -706,8 +761,8 @@ const Dashboard = () => {
   const submitTopUpAfterPayment = async () => {
     const userId = useAuthStore.getState().user?.id;
 
-    if (!topUpAmount || Number(topUpAmount) < 5000 || Number(topUpAmount) > 1000000) {
-      setNotification({ type: "error", message: "Enter a valid amount (minimum ₦5,000)" });
+    if (!isValidTopUpKobo(topUpAmount)) {
+      setNotification({ type: "error", message: "Enter a valid amount (minimum ₦5,000.00)" });
       return;
     }
 
@@ -717,7 +772,7 @@ const Dashboard = () => {
 
       // 2. Call backend to initiate top-up
       const { data } = await api.post("/wallets/topup", {
-        amount: Number(topUpAmount),
+        amount: koboToNaira(topUpAmount),
         reference: clientRef,
       });
 
@@ -777,13 +832,6 @@ const Dashboard = () => {
     setSelectedSubscriptionPlan("");
   };
 
-  const handleTopUpChange = (e) => {
-    const value = e.target.value;
-    if (/^\d*$/.test(value)) {
-      setTopUpAmount(value === "" ? "" : Number(value));
-    }
-  };
-
   return (
     <div>
       <div className="flex sans max-w-screen h-screen">
@@ -793,7 +841,7 @@ const Dashboard = () => {
           <main className="p-8 space-y-6">
             <div className="flex items-center justify-between mb-6">
 
-              <span>{`Hello, ${corporate.firstName}`}</span>
+              <span>{`Hello, ${dashboardDetails.fullName || corporate.firstName || ""}`}</span>
               <button
                 onClick={handleOpenModal}
                 className="px-2 py-3  text-green-700 font-bold rounded-lg border border-transparent hover:border-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 transform hover:scale-105 transition-all duration-200"
@@ -1034,10 +1082,7 @@ const Dashboard = () => {
                       Next Waste Pickup Date
                     </p>
                     <h2 className="text-zinc-600 text-2xl mt-1">
-                      {/* Simplified display for N/A or date */}
-                      {dashboardDetails.nextPickupDate === "N/A"
-                        ? "N/A"
-                        : "Check Schedule"}
+                      {dashboardDetails.nextPickupDate || "N/A"}
                     </h2>
                   </div>
                 </div>
@@ -1050,20 +1095,24 @@ const Dashboard = () => {
                       <h3 className="text-xl text-zinc-800">
                         Smart Bin Status
                       </h3>
-                      <button className="text-sky-700 bg-sky-100 px-2 py-1 rounded-lg text-sm">
-                        Inventory
-                      </button>
+                      <span className="text-sky-700 bg-sky-100 px-2 py-1 rounded-lg text-sm capitalize">
+                        {dashboardDetails.smartBinDetails?.status ||
+                          dashboardDetails.smartbinStatus ||
+                          "N/A"}
+                      </span>
                     </div>
                     <div className="mb-5">
                       <p className="text-zinc-400 font-light mb-2">
-                        Your smart Bin has been allocated in inventory
+                        {dashboardDetails.smartBinDetails?.statusDescription ||
+                          "No application found"}
                       </p>
                       <p className="text-zinc-900 text-sm mb-4">
-                        23rd July 2023 4:19PM
+                        {dashboardDetails.smartBinDetails?.formattedlastUpdatedDate ||
+                          "N/A"}
                       </p>
                     </div>
                     <a
-                      href="#"
+                      href="/applyforsmartbin"
                       className="text-green-700 py-2 font-medium underline"
                     >
                       Track Application
@@ -1091,9 +1140,12 @@ const Dashboard = () => {
                 </div>
               </div>
             </div>
-            <section className="bg-white p-6 rounded-3xl flex flex-col items-center justify-center">
-              {/* Chart data not available in new API response */}
-              <BinDisposalLineChart data={chartDetails} />
+            <section className="bg-white p-6 rounded-3xl">
+              <BinDisposalLineChart
+                data={chartDetails}
+                year={dashboardDetails.analyticsYear}
+                totalDisposals={dashboardDetails.totalDisposals}
+              />
             </section>
           </main>
         </div>
@@ -1230,104 +1282,49 @@ const Dashboard = () => {
           </div>
         </div>
       )}
-      {/* Payment Modal */}
-      {isPaymentModalOpen && (
-        <div className="modal-overlay">
-          <div className="modal-content lg:p-8">
-            <div className="flex justify-between items-center py-6 mx-8 border-b border-zinc-200">
-              <h3 className="text-lg font-semibold text-zinc-800">
-                Select Payment Method
-              </h3>
-              <button
-                onClick={closeSubscription}
-                aria-label="Close"
-                className="text-zinc-700 hover:text-red-600"
-              >
-                <CloseIcon />
-              </button>
-            </div>
-            <div className="py-6 space-y-4">
-              <label className="px-6 py-4 rounded-lg flex items-center gap-4">
-                <WalletIcon />
-                <span className="text-sm font-medium text-zinc-800 flex-grow">
-                  {`Pay from wallet (${subscriptionPlans
-                    .find((item) => item.id === selectedSubscriptionPlan)
-                    ?.price || "₦0.00"})`}
-                </span>
-                <input
-                  type="radio"
-                  name="paymentMethod"
-                  id="wallet"
-                  value="wallet"
-                  checked={selectedPaymentMethod === "wallet"}
-                  onChange={() => setSelectedPaymentMethod("wallet")}
-                  className="custom-radio"
-                />
-              </label>
-              {paymentOptions.map((option) => {
-                const Icon = option.icon;
-                return (
-                  <label
-                    key={option.id}
-                    className="px-6 py-4 rounded-lg flex items-center gap-4"
-                  >
-                    <Icon />
-                    <span className="text-sm font-medium text-zinc-800 flex-grow">
-                      {option.text}
-                    </span>
-                    <input
-                      type="radio"
-                      name="paymentMethod"
-                      id={`payment_${option.id}`}
-                      value={option.id}
-                      checked={selectedPaymentMethod === option.id}
-                      onChange={() => setSelectedPaymentMethod(option.id)}
-                      className="custom-radio"
-                    />
-                  </label>
-                );
-              })}
-            </div>
-            <div className="px-6 py-4 flex flex-col items-center gap-3">
-              {selectedPaymentMethod === "card" ? (
-                <Pay4ItButton
-                  amount={subscriptionPlans.find((item) => item.id === selectedSubscriptionPlan) ? (subscriptionPlans.find((item) => item.id === selectedSubscriptionPlan).originalPrice / 100) : 0}
-                  customerName={useCorporateStore.getState().corporateInfo.companyName || "Corporate User"}
-                  email={useCorporateStore.getState().corporateInfo?.emailAddress || useCorporateStore.getState().corporateInfo?.email || ""}
-                  userType="corporate"
-                  customEndpoint="/wallets/charge"
-                  customPayload={{ paymentPurpose: "Subscription Application" }}
-                  onBeforePayment={checkSubscriptionBeforePayment}
-                  onSuccess={(res) => {
-
-                    console.log("Pay4It subscription success:", res);
-                    const finalRef = res.reference || res.tranref;
-                    handlePayment({ data: { reference: finalRef } });
-                  }}
-                  onClose={() => {
-                    console.log("Pay4It window closed");
-                  }}
-                  buttonText="Make Payment"
-                  buttonClassName="btn btn-primary w-full"
-                />
-              ) : (
-                <button
-                  onClick={handlePaymentWithWallet}
-                  className="btn btn-primary w-full"
-                >
-                  Make Payment
-                </button>
-              )}
-              <button
-                onClick={handleSubscriptionBack}
-                className="w-full text-center font-medium text-green-700 hover:text-green-900 py-2"
-              >
-                Go back
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <PaymentMethodModal
+        isOpen={isPaymentModalOpen}
+        amount={
+          subscriptionPlans.find((item) => item.id === selectedSubscriptionPlan)
+            ? subscriptionPlans.find((item) => item.id === selectedSubscriptionPlan).originalPrice / 100
+            : 0
+        }
+        description="Subscription payment"
+        walletBalance={walletBalance}
+        selectedMethod={selectedPaymentMethod}
+        onSelectMethod={setSelectedPaymentMethod}
+        onClose={closeSubscription}
+        onBack={handleSubscriptionBack}
+      >
+        {selectedPaymentMethod === "card" ? (
+          <Pay4ItButton
+            amount={subscriptionPlans.find((item) => item.id === selectedSubscriptionPlan) ? (subscriptionPlans.find((item) => item.id === selectedSubscriptionPlan).originalPrice / 100) : 0}
+            customerName={useCorporateStore.getState().corporateInfo.companyName || "Corporate User"}
+            email={useCorporateStore.getState().corporateInfo?.emailAddress || useCorporateStore.getState().corporateInfo?.email || ""}
+            userType="corporate"
+            customEndpoint="/wallets/charge"
+            customPayload={{ paymentPurpose: "Subscription Application" }}
+            onBeforePayment={checkSubscriptionBeforePayment}
+            onSuccess={(res) => {
+              console.log("Pay4It subscription success:", res);
+              const finalRef = res.reference || res.tranref;
+              handlePayment({ data: { reference: finalRef } });
+            }}
+            onClose={() => {
+              console.log("Pay4It window closed");
+            }}
+            buttonText="Make Payment"
+            buttonClassName="btn btn-primary w-full"
+          />
+        ) : (
+          <button
+            onClick={handlePaymentWithWallet}
+            className="btn btn-primary w-full"
+          >
+            Make Payment
+          </button>
+        )}
+      </PaymentMethodModal>
       {/* Success Modal */}
       {showSuccessModal && (
         <div
@@ -1384,7 +1381,7 @@ const Dashboard = () => {
                   <span className="font-medium text-zinc-800">
                     {successModalType === 'subscription'
                       ? subscriptionPlans.find((item) => item.id === selectedSubscriptionPlan)?.price || "₦0.00"
-                      : `₦${topUpAmount}`
+                      : formatTopUpNaira(topUpAmount)
                     }
                   </span>
                 </div>
@@ -1493,35 +1490,11 @@ const Dashboard = () => {
               </div>
               <form onSubmit={(e) => e.preventDefault()}>
                 <div className="space-y-4">
-                  <div>
-                    <label
-                      htmlFor="topup-amount"
-                      className="block font-medium text-zinc-700 mb-1"
-                    >
-                      Amount to Top up
-                    </label>
-                    <div className="relative mt-1 rounded-md shadow-sm">
-                      <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
-                        <span className="text-zinc-500 sm:">₦</span>
-                      </div>
-                      <input
-                        type="number"
-                        id="topup-amount"
-                        value={topUpAmount}
-                        onChange={handleTopUpChange}
-                        required
-                        min="100"
-                        max="1000000"
-                        step="1"
-                        placeholder="20000"
-                        className="w-full pl-7 pr-4 py-2 border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-700 focus:border-transparent"
-                      />
-                    </div>
-                    <div className="flex justify-between text-xs text-green-700 mt-1">
-                      <span>Min: ₦100</span>
-                      <span>Max: ₦1,000,000</span>
-                    </div>
-                  </div>
+                  <KoboAmountInput
+                    id="topup-amount"
+                    value={topUpAmount}
+                    onChange={setTopUpAmount}
+                  />
                   <div>
                     <label className="block font-medium text-zinc-700 mb-1">
                       Choose Payment method
@@ -1541,19 +1514,11 @@ const Dashboard = () => {
                                         /> */}
 
                   <Pay4ItButton
-                    amount={Number(topUpAmount)}
+                    amount={koboToNaira(topUpAmount)}
                     customerName={useCorporateStore.getState().corporateInfo.companyName || "Corporate User"}
                     email={useAuthStore.getState().email || "corporate@email.com"}
                     userType="corporate"
-                    onSuccess={async (res) => {
-                      const ref = res?.reference || res?.tranref;
-                      if (ref) {
-                        try {
-                          await api.get(`/wallets/mock-verify?reference=${ref}`);
-                        } catch (e) {
-                          console.warn("Mock verify call in onSuccess:", e);
-                        }
-                      }
+                    onSuccess={() => {
                       fetchBalance();
                       fetchCorporate();
                       closeModal("topup");

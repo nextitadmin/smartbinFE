@@ -183,7 +183,7 @@ const TeamMembers = () => {
 
     const fetchData = async () => {
         try {
-            const { data } = await api.get(`/team-members?page=1&limit=10000`);
+            const { data } = await api.get(`/team-members?page=1&limit=50`);
             if (data.success) {
                 const newData = data.data.map((item) => ({
                     id: item._id,

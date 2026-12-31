@@ -7,6 +7,7 @@ import Pay4ItButton from '../components/Pay4ItButton';
 import useAuthStore from '../store/authStore';
 import useCorporateStore from '../store/useCorporateStore';
 import ScheduleWasteCollectionModal from '../components/CorporateSchedulePickupForm';
+import PaymentMethodModal from '../components/PaymentMethodModal';
 import { exportToCSV } from '../utils/exportHelper';
 
 const Wastes = () => {
@@ -774,112 +775,51 @@ const Wastes = () => {
                 </div>
             </div>
 
-            {/* Payment Modal */}
-            {isPaymentModalOpen && (
-                <div className="modal-overlay">
-                    <div className="modal-content lg:p-8">
-                        <div className="flex justify-between items-center py-6 mx-8 border-b border-zinc-200">
-                            <h3 className="text-lg font-semibold text-zinc-800">Select Payment Method</h3>
-                            <button
-                                onClick={() => closeModal('payment')}
-                                aria-label="Close"
-                                className="text-zinc-700 hover:text-red-600"
-                            >
-                                <CloseIcon />
-                            </button>
-                        </div>
-                        <div className="py-6 space-y-4">
-                            <label className="px-6 py-4 rounded-lg flex items-center gap-4">
-                                <WalletIcon />
-                                <span className="text-sm font-medium text-zinc-800 flex-grow">
-                                    {`Pay from wallet (${pickUpAmount})`}
-                                </span>
-                                <input
-                                    type="radio"
-                                    name="paymentMethod"
-                                    id="wallet"
-                                    value="wallet"
-                                    checked={selectedPaymentMethod === 'wallet'}
-                                    onChange={() => setSelectedPaymentMethod('wallet')}
-                                    className="custom-radio"
-                                />
-                            </label>
-                            {paymentOptions.map((option) => {
-                                const Icon = option.icon;
-                                return (
-                                    <label
-                                        key={option.id}
-                                        className="px-6 py-4 rounded-lg flex items-center gap-4"
-                                    >
-                                        <Icon />
-                                        <span className="text-sm font-medium text-zinc-800 flex-grow">
-                                            {option.text}
-                                        </span>
-                                        <input
-                                            type="radio"
-                                            name="paymentMethod"
-                                            id={`payment_${option.id}`}
-                                            value={option.id}
-                                            checked={selectedPaymentMethod === option.id}
-                                            onChange={() => setSelectedPaymentMethod(option.id)}
-                                            className="custom-radio"
-                                        />
-                                    </label>
-                                );
-                            })}
-                        </div>
-                        <div className="px-6 py-4 flex flex-col items-center gap-3">
-                            {
-                                selectedPaymentMethod === 'card' ?
-                                    (
-                                        <Pay4ItButton
-                                            amount={pickUpAmount}
-                                            email={Corporate?.emailAddress || Corporate?.email || useAuthStore.getState().email || "corporate@email.com"}
-                                            customerName={Corporate?.companyName || "Corporate User"}
-                                            description="Waste Collection Payment"
-                                            userType="corporate"
-                                            customEndpoint="/corporate/wallets/charge"
-                                            customPayload={{ paymentPurpose: "Waste Collection Application" }}
-                                            onSuccess={async (res) => {
-                                                console.log("Pay4It waste payment success:", res);
-                                                const finalRef = res.reference || res.tranref;
+            <PaymentMethodModal
+                isOpen={isPaymentModalOpen}
+                amount={pickUpAmount}
+                description="Waste collection payment"
+                selectedMethod={selectedPaymentMethod}
+                onSelectMethod={setSelectedPaymentMethod}
+                onClose={() => closeModal('payment')}
+                onBack={() => { closeModal('payment'); openModal('pickup'); }}
+            >
+                {selectedPaymentMethod === 'card' ? (
+                    <Pay4ItButton
+                        amount={pickUpAmount}
+                        email={Corporate?.emailAddress || Corporate?.email || useAuthStore.getState().email || "corporate@email.com"}
+                        customerName={Corporate?.companyName || "Corporate User"}
+                        description="Waste Collection Payment"
+                        userType="corporate"
+                        customEndpoint="/corporate/wallets/charge"
+                        customPayload={{ paymentPurpose: "Waste Collection Application" }}
+                        onSuccess={async (res) => {
+                            console.log("Pay4It waste payment success:", res);
+                            const finalRef = res.reference || res.tranref;
 
-                                                if (isPayingExisting) {
-                                                    setNotification({ type: 'success', message: 'Payment successful!' });
-                                                    fetchData();
-                                                    closeModal('payment');
-                                                } else {
-                                                    await SubmitPickupRequest({ ref: finalRef, amount: pickUpAmount, channel: "card" });
-                                                }
-                                            }}
-                                            onClose={() => {
-                                                console.log("Pay4It window closed");
-                                            }}
-                                            buttonText="Make Payment"
-                                            buttonClassName="btn btn-primary w-full"
-                                        />
-                                    )
-
-                                    :
-                                    (
-                                        <button
-                                            onClick={handlePaymentWithWallet}
-                                            className="btn btn-primary w-full cursor-pointer"
-                                        >
-                                            Make Payment
-                                        </button>
-                                    )
+                            if (isPayingExisting) {
+                                setNotification({ type: 'success', message: 'Payment successful!' });
+                                fetchData();
+                                closeModal('payment');
+                            } else {
+                                await SubmitPickupRequest({ ref: finalRef, amount: pickUpAmount, channel: "card" });
                             }
-                            <button
-                                onClick={() => { closeModal('payment'); openModal('pickup'); }}
-                                className="w-full text-center font-medium text-green-700 hover:text-green-900 py-2 cursor-pointer"
-                            >
-                                Go back
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
+                        }}
+                        onClose={() => {
+                            console.log("Pay4It window closed");
+                        }}
+                        buttonText="Make Payment"
+                        buttonClassName="btn btn-primary w-full"
+                    />
+                ) : (
+                    <button
+                        onClick={handlePaymentWithWallet}
+                        className="btn btn-primary w-full cursor-pointer"
+                    >
+                        Make Payment
+                    </button>
+                )}
+            </PaymentMethodModal>
 
             {/* Pickup Modal - Replaced with Component */}
             <ScheduleWasteCollectionModal

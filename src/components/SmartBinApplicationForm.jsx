@@ -4,6 +4,7 @@ import api from '../api/axiosConfig'; // Make sure the path is correct
 import useResidentStore from '../store/useResidentStore';
 import useAuthStore from '../store/authStore';
 import Pay4ItButton from './Pay4ItButton'; // Make sure the path is correct
+import PaymentMethodModal from './PaymentMethodModal';
 
 const SmartBinApplicationForm = ({ onClose, onSubmitSuccess }) => {
     const Resident = useResidentStore.getState().residentInfo;
@@ -661,91 +662,39 @@ const SmartBinApplicationForm = ({ onClose, onSubmitSuccess }) => {
                 </div>
             </form>
 
-            {/* Payment Modal */}
-            {isPaymentModalOpen && (
-                <div className="fixed inset-0 bg-zinc-950/70 bg-opacity-50 backdrop-blur-lg z-50 flex items-center justify-center p-4 overflow-y-auto">
-                    <div className="bg-white rounded-xl shadow-xl w-full max-w-md lg:max-w-lg">
-                        <div className="flex justify-between items-center py-4 px-6 border-b border-zinc-200">
-                            <h3 className="text-lg font-semibold text-zinc-800">Select Payment Method</h3>
-                            <button
-                                onClick={() => onClose()}
-                                aria-label="Close"
-                                className="text-zinc-700 hover:text-red-600"
-                                disabled={isSubmitting} // Disable close while submitting
-                            >
-                                <CloseIcon />
-                            </button>
-                        </div>
-                        <div className="py-4 space-y-3">
-                            {/* Wallet Option */}
-                            <label className="px-4 py-3 rounded-lg flex items-center gap-4 hover:bg-zinc-50 cursor-pointer">
-                                <WalletIcon />
-                                <span className="text-sm font-medium text-zinc-800 flex-grow">
-                                    Pay from Wallet (₦{smartBinAmount.toLocaleString()})
-                                </span>
-                                <input
-                                    type="radio"
-                                    name="paymentMethod"
-                                    id="wallet"
-                                    value="wallet"
-                                    checked={selectedPaymentMethod === 'wallet'}
-                                    onChange={() => setSelectedPaymentMethod('wallet')}
-                                    className="custom-radio h-5 w-5 text-green-600"
-                                    disabled={isSubmitting} // Disable option while submitting
-                                />
-                            </label>
-                            {/* Card Option (AlatPay) */}
-                            <label className="px-4 py-3 rounded-lg flex items-center gap-4 hover:bg-zinc-50 cursor-pointer">
-                                {/* <AlatIcon /> */}
-                                <span className="text-sm font-medium text-zinc-800 flex-grow">
-                                    Pay with Card/Bank/Transfer
-                                </span>
-                                <input
-                                    type="radio"
-                                    name="paymentMethod"
-                                    id="card"
-                                    value="card"
-                                    checked={selectedPaymentMethod === 'card'}
-                                    onChange={() => setSelectedPaymentMethod('card')}
-                                    className="custom-radio h-5 w-5 text-green-600"
-                                    disabled={isSubmitting} // Disable option while submitting
-                                />
-                            </label>
-                        </div>
-                        <div className="px-4 py-4 flex flex-col items-center gap-3 border-t border-zinc-200">
-                            {selectedPaymentMethod === 'card' ? (
-                                <Pay4ItButton
-                                    amount={smartBinAmount}
-                                    email={formData.email || useResidentStore.getState().residentInfo?.emailAddress || useAuthStore.getState().email || "resident@email.com"}
-                                    customerName={`${formData.firstName} ${formData.lastName}`.trim() || "Resident User"}
-                                    description="Smart Bin Application"
-                                    userType="resident"
-                                    reference={formData.transactionReference}
-                                    onSuccess={handlePaymentViaCard} // Pass the handler
-                                    buttonText={isSubmitting ? "Processing..." : "Pay Now "}
-                                    buttonClassName="btn btn-primary w-full py-3"
-                                    disabled={isSubmitting} // Disable button while submitting
-                                />
-                            ) : (
-                                <button
-                                    onClick={handlePaymentWithWallet}
-                                    className={`w-full py-3 px-4 rounded-md text-white font-medium ${isSubmitting ? 'bg-green-400 cursor-not-allowed' : 'bg-green-600 hover:bg-green-700'}`}
-                                    disabled={isSubmitting} // Disable button while submitting
-                                >
-                                    {isSubmitting ? 'Processing Payment...' : `Pay ₦${smartBinAmount.toLocaleString()} from Wallet`}
-                                </button>
-                            )}
-                            <button
-                                onClick={handleBackToForm}
-                                className="w-full text-center font-medium text-green-700 hover:text-green-900 py-2"
-                                disabled={isSubmitting} // Disable back button while submitting
-                            >
-                                Go back
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
+            <PaymentMethodModal
+                isOpen={isPaymentModalOpen}
+                amount={smartBinAmount}
+                description="Smart Bin application"
+                selectedMethod={selectedPaymentMethod}
+                onSelectMethod={setSelectedPaymentMethod}
+                onClose={() => onClose()}
+                onBack={handleBackToForm}
+                disabled={isSubmitting}
+            >
+                {selectedPaymentMethod === 'card' ? (
+                    <Pay4ItButton
+                        amount={smartBinAmount}
+                        email={formData.email || useResidentStore.getState().residentInfo?.emailAddress || useAuthStore.getState().email || "resident@email.com"}
+                        customerName={`${formData.firstName} ${formData.lastName}`.trim() || "Resident User"}
+                        description="Smart Bin Application"
+                        userType="resident"
+                        reference={formData.transactionReference}
+                        onSuccess={handlePaymentViaCard}
+                        buttonText={isSubmitting ? "Processing..." : "Pay Now "}
+                        buttonClassName="btn btn-primary w-full py-3"
+                        disabled={isSubmitting}
+                    />
+                ) : (
+                    <button
+                        onClick={handlePaymentWithWallet}
+                        className={`w-full py-3 px-4 rounded-md text-white font-medium ${isSubmitting ? 'bg-green-400 cursor-not-allowed' : 'bg-green-600 hover:bg-green-700'}`}
+                        disabled={isSubmitting}
+                    >
+                        {isSubmitting ? 'Processing Payment...' : `Pay ₦${smartBinAmount.toLocaleString()} from Wallet`}
+                    </button>
+                )}
+            </PaymentMethodModal>
         </div>
     );
 };

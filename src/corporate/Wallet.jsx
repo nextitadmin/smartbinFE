@@ -7,6 +7,12 @@ import api from "../api/axiosConfig";
 import Pay4ItButton from "../components/Pay4ItButton";
 import PaymentNav from "../components/PaymentNav";
 import { exportToCSV } from "../utils/exportHelper";
+import KoboAmountInput from "../components/KoboAmountInput";
+import {
+  formatTopUpNaira,
+  isValidTopUpKobo,
+  koboToNaira,
+} from "../utils/koboAmount";
 
 const PaymentReceipts = () => {
   const corporateInfo = useCorporateStore((state) => state.corporateInfo);
@@ -80,7 +86,7 @@ const PaymentReceipts = () => {
 
   const fetchData = async () => {
     try {
-      const endpoint = `/corporate/payments?AccountNo=${useCorporateStore.getState().corporateInfo.accountNo}&page=1&limit=10000`;
+      const endpoint = `/corporate/payments?AccountNo=${useCorporateStore.getState().corporateInfo.accountNo}&page=1&limit=50`;
       const { data } = await api.get(endpoint);
       if (data.succeeded || data.success) {
         const transactions = data.data?.transactions || data.transactions || [];
@@ -485,15 +491,15 @@ const PaymentReceipts = () => {
   const submitTopUpAfterPayment = async () => {
     const userId = useAuthStore.getState().user?.id;
 
-    if (!topUpAmount || Number(topUpAmount) < 5000 || Number(topUpAmount) > 1000000) {
-      setNotification({ type: "error", message: "Enter a valid amount (minimum ₦5,000)" });
+    if (!isValidTopUpKobo(topUpAmount)) {
+      setNotification({ type: "error", message: "Enter a valid amount (minimum ₦5,000.00)" });
       return;
     }
 
     try {
       const clientRef = "SBCP-" + Math.random().toString(36).substring(2, 10).toUpperCase() + Math.random().toString(36).substring(2, 10).toUpperCase();
       const { data } = await api.post("/wallets/topup", {
-        amount: Number(topUpAmount),
+        amount: koboToNaira(topUpAmount),
         reference: clientRef,
       });
 
@@ -537,13 +543,6 @@ const PaymentReceipts = () => {
   const handleTopUpSubmit = async (e) => {
     e.preventDefault();
     await submitTopUpAfterPayment(); // Reuse core logic
-  };
-
-  const handleTopUpChange = (e) => {
-    const value = e.target.value;
-    if (/^\d*$/.test(value)) {
-      setTopUpAmount(value === "" ? "" : Number(value));
-    }
   };
 
   return (
@@ -1057,7 +1056,7 @@ const PaymentReceipts = () => {
               <div className="w-full space-y-3 bg-[#F7F9FA] rounded-xl p-4 mb-8 text-left">
                 <div className="flex justify-between items-center py-2">
                   <span className="text-zinc-500">Amount</span>
-                  <span className="font-medium text-zinc-800">{`₦ ${topUpAmount}`}</span>
+                  <span className="font-medium text-zinc-800">{formatTopUpNaira(topUpAmount)}</span>
                 </div>
                 <div className="flex justify-between items-center py-2">
                   <span className="text-zinc-500">Payment Status</span>
@@ -1161,35 +1160,11 @@ const PaymentReceipts = () => {
 
               <form onSubmit={(e) => e.preventDefault()}>
                 <div className="space-y-4">
-                  <div>
-                    <label
-                      htmlFor="topup-amount"
-                      className="block font-medium text-zinc-700 mb-1"
-                    >
-                      Amount to Top up
-                    </label>
-                    <div className="relative mt-1 rounded-md shadow-sm">
-                      <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
-                        <span className="text-zinc-500 sm:">₦</span>
-                      </div>
-                      <input
-                        type="number"
-                        id="topup-amount"
-                        value={topUpAmount}
-                        onChange={handleTopUpChange}
-                        required
-                        min="100"
-                        max="1000000"
-                        step="1"
-                        placeholder="20000"
-                        className="w-full pl-7 pr-4 py-2 border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-700 focus:border-transparent"
-                      />
-                    </div>
-                    <div className="flex justify-between text-xs text-green-700 mt-1">
-                      <span>Min: ₦100</span>
-                      <span>Max: ₦1,000,000</span>
-                    </div>
-                  </div>
+                  <KoboAmountInput
+                    id="topup-amount"
+                    value={topUpAmount}
+                    onChange={setTopUpAmount}
+                  />
 
                   <div>
                     <label className="block font-medium text-zinc-700 mb-1">
@@ -1211,19 +1186,11 @@ const PaymentReceipts = () => {
                                         /> */}
 
                   <Pay4ItButton
-                    amount={Number(topUpAmount)}
+                    amount={koboToNaira(topUpAmount)}
                     customerName={corporateInfo?.businessName || corporateInfo?.companyName || `${corporateInfo?.firstName || ''} ${corporateInfo?.lastName || ''}`.trim() || "Corporate User"}
                     email={useAuthStore.getState().email || corporateInfo?.emailAddress || "corporate@email.com"}
                     userType="corporate"
-                    onSuccess={async (res) => {
-                      const ref = res?.reference || res?.tranref;
-                      if (ref) {
-                        try {
-                          await api.get(`/wallets/mock-verify?reference=${ref}`);
-                        } catch (e) {
-                          console.warn("Mock verify call in onSuccess:", e);
-                        }
-                      }
+                    onSuccess={() => {
                       fetchBalance();
                       fetchData();
                       closeModal("topup");

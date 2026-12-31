@@ -24,11 +24,16 @@ const PaymentSuccess = () => {
 
       try {
         const verifyResponse = await api.get(`/payments/verify/${reference}`);
-        if (verifyResponse.data?.success || verifyResponse.data?.succeeded) {
+        const paymentStatus = String(verifyResponse.data?.data?.status || '').toLowerCase();
+        const paid = ['success', 'successful', 'completed', 'paid', 'approved'].includes(paymentStatus);
+        if ((verifyResponse.data?.success || verifyResponse.data?.succeeded) && paid) {
           setStatus('success');
         } else {
           setStatus('failed');
-          setErrorMessage(verifyResponse.data?.message || 'Transaction verification failed.');
+          setErrorMessage(
+            verifyResponse.data?.message ||
+              (paymentStatus ? `Payment is ${paymentStatus}.` : 'Transaction verification failed.'),
+          );
         }
       } catch (error) {
         console.error('Verification error:', error);

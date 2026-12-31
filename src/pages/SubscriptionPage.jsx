@@ -6,6 +6,7 @@ import Sidebar from '../components/Sidebar';
 import Topbar from '../components/Topbar';
 import ServiceConfigNav from '../components/ServiceConfigNav';
 import Pay4ItButton from '../components/Pay4ItButton';
+import PaymentMethodModal from '../components/PaymentMethodModal';
 
 const InlineLoader = ({ className = "w-5 h-5" }) => (
     <svg className={`animate-spin ${className}`} xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
@@ -460,93 +461,49 @@ function SubscriptionPage() {
                     </div>
                 )}
 
-                {/* Payment Modal */}
-                {isPaymentModalOpen && (
-                    <div className="fixed inset-0 bg-black/30 flex justify-center items-center z-50 p-4" onClick={() => setIsPaymentModalOpen(false)}>
-                        <div className="bg-white rounded-xl w-full max-w-lg p-8 relative max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
-                            <div className="flex justify-between items-center mb-4">
-                                <h3 className="text-lg font-semibold">Select Payment Method</h3>
-                                <button onClick={() => setIsPaymentModalOpen(false)}>
-                                    <CloseIcon />
-                                </button>
-                            </div>
-                            <div className="space-y-4">
-                                <label className="px-6 py-4 rounded-lg flex items-center gap-4 border">
-                                    <WalletIcon />
-                                    <span className="text-sm font-medium text-zinc-800 flex-grow">
-                                        {`Pay from wallet (₦${((subscriptionPlans.find((item) => item.id === selectedPlanId)?.originalPrice || 0) / 100 || parseInt(String(subscriptionPlans.find((item) => item.id === selectedPlanId)?.price || '0').replace(/[^\d]/g, ''))).toLocaleString()})`}
-                                    </span>
-                                    <input
-                                        type="radio"
-                                        name="paymentMethod"
-                                        value="wallet"
-                                        checked={selectedPaymentMethod === 'wallet'}
-                                        onChange={() => setSelectedPaymentMethod('wallet')}
-                                    />
-                                </label>
-
-                                {paymentOptions.map((option) => {
-                                    const Icon = option.icon;
-                                    return (
-                                        <label
-                                            key={option.id}
-                                            className="px-6 py-4 rounded-lg flex items-center gap-4 border"
-                                        >
-                                            <Icon />
-                                            <span className="text-sm font-medium text-zinc-800 flex-grow">{option.text}</span>
-                                            <input
-                                                type="radio"
-                                                name="paymentMethod"
-                                                value={option.id}
-                                                checked={selectedPaymentMethod === option.id}
-                                                onChange={() => setSelectedPaymentMethod(option.id)}
-                                            />
-                                        </label>
-                                    );
-                                })}
-                            </div>
-
-                            <div className="mt-6 flex flex-col gap-3">
-                                {selectedPaymentMethod === 'card' ? (
-                                    <Pay4ItButton
-                                        amount={
-                                            subscriptionPlans.find((item) => item.id === selectedPlanId)?.originalPrice ? (subscriptionPlans.find((item) => item.id === selectedPlanId).originalPrice / 100) : parseInt(String(subscriptionPlans.find((item) => item.id === selectedPlanId)?.price || '0').replace(/[^\d]/g, ''))
-                                        }
-                                        email={useResidentStore.getState().residentInfo?.emailAddress || useAuthStore.getState().email || "resident@email.com"}
-                                        customerName={`${useResidentStore.getState().residentInfo?.firstName || ''} ${useResidentStore.getState().residentInfo?.lastName || ''}`.trim() || "Resident User"}
-                                        userType="resident"
-                                        customEndpoint="/wallets/charge"
-                                        onBeforePayment={checkSubscriptionBeforePayment}
-                                        onSuccess={(res) => {
-
-                                            console.log("Pay4It subscription success:", res);
-                                            const finalRef = res.reference || res.tranref;
-                                            handlePayment({ data: { reference: finalRef } });
-                                        }}
-                                        onClose={() => {
-                                            console.log("Pay4It window closed");
-                                        }}
-                                        buttonText="Make Payment"
-                                        buttonClassName="btn btn-primary w-full"
-                                    />
-                                ) : (
-                                    <button
-                                        onClick={handlePaymentWithWallet}
-                                        className="btn btn-primary w-full"
-                                    >
-                                        Make Payment
-                                    </button>
-                                )}
-                                <button
-                                    onClick={handleSubscriptionBack}
-                                    className="w-full text-center font-medium text-green-700 hover:text-green-900 py-2"
-                                >
-                                    Go back
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                )}
+                <PaymentMethodModal
+                    isOpen={isPaymentModalOpen}
+                    amount={
+                        subscriptionPlans.find((item) => item.id === selectedPlanId)?.originalPrice
+                            ? subscriptionPlans.find((item) => item.id === selectedPlanId).originalPrice / 100
+                            : parseInt(String(subscriptionPlans.find((item) => item.id === selectedPlanId)?.price || '0').replace(/[^\d]/g, '') || 0)
+                    }
+                    description="Subscription payment"
+                    selectedMethod={selectedPaymentMethod}
+                    onSelectMethod={setSelectedPaymentMethod}
+                    onClose={() => setIsPaymentModalOpen(false)}
+                    onBack={handleSubscriptionBack}
+                >
+                    {selectedPaymentMethod === 'card' ? (
+                        <Pay4ItButton
+                            amount={
+                                subscriptionPlans.find((item) => item.id === selectedPlanId)?.originalPrice ? (subscriptionPlans.find((item) => item.id === selectedPlanId).originalPrice / 100) : parseInt(String(subscriptionPlans.find((item) => item.id === selectedPlanId)?.price || '0').replace(/[^\d]/g, ''))
+                            }
+                            email={useResidentStore.getState().residentInfo?.emailAddress || useAuthStore.getState().email || "resident@email.com"}
+                            customerName={`${useResidentStore.getState().residentInfo?.firstName || ''} ${useResidentStore.getState().residentInfo?.lastName || ''}`.trim() || "Resident User"}
+                            userType="resident"
+                            customEndpoint="/wallets/charge"
+                            onBeforePayment={checkSubscriptionBeforePayment}
+                            onSuccess={(res) => {
+                                console.log("Pay4It subscription success:", res);
+                                const finalRef = res.reference || res.tranref;
+                                handlePayment({ data: { reference: finalRef } });
+                            }}
+                            onClose={() => {
+                                console.log("Pay4It window closed");
+                            }}
+                            buttonText="Make Payment"
+                            buttonClassName="btn btn-primary w-full"
+                        />
+                    ) : (
+                        <button
+                            onClick={handlePaymentWithWallet}
+                            className="btn btn-primary w-full"
+                        >
+                            Make Payment
+                        </button>
+                    )}
+                </PaymentMethodModal>
             </div>
         </div>
     );

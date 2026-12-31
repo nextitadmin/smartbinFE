@@ -4,7 +4,7 @@ import useAuthStore from '../store/authStore';
 import useResidentStore from '../store/useResidentStore';
 
 const api = axios.create({
-  baseURL: 'https://smartbin-be.next-itservices.com/api/v1/',
+  baseURL: 'http://localhost:4001/api/v1/', //'https://smartbin-be.next-itservices.com/api/v1/',
   // baseURL: 'https://4dd1-2a09-bac5-4dd1-c8-00-14-2eb.ngrok-free.app/api/v1/',
 });
 

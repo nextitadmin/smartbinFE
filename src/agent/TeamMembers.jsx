@@ -133,7 +133,7 @@ const TeamMembers = () => {
 
     const fetchData = useCallback(async () => {
         try {
-            const { data } = await api.get(`/team-members?page=1&limit=10000`);
+            const { data } = await api.get(`/team-members?page=1&limit=50`);
             if (data.success) {
                 const items = Array.isArray(data.data)
                     ? data.data

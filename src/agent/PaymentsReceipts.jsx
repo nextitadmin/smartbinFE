@@ -29,7 +29,7 @@ const PaymentReceipts = ({ transactionId }) => {
         try {
             const endpoint = transactionId
                 ? `/agents/payment/receipt/${transactionId}`
-                : `/agents/payment?page=1&limit=10000`;
+                : `/agents/payment?page=1&limit=50`;
 
             const { data } = await api.get(endpoint);
             if (data.success || data.succeeded) {

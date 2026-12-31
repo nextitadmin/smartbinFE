@@ -7,6 +7,7 @@ import useCorporateStore from '../store/useCorporateStore';
 import Pay4ItButton from '../components/Pay4ItButton';
 import useAuthStore from '../store/authStore';
 import SmartBinApplicationForm from '../components/CorporateSmartBinApplicationForm';
+import PaymentMethodModal from '../components/PaymentMethodModal';
 import { exportToCSV } from '../utils/exportHelper';
 
 const SmartBinApplication = () => {
@@ -171,7 +172,7 @@ const SmartBinApplication = () => {
     const fetchData = async () => {
         try {
             setIsLoading(true); // Start loading
-            const { data } = await api.get(`/corporates/smart-bin/applications?page=1&limit=10000`);
+            const { data } = await api.get(`/corporates/smart-bin/applications?page=1&limit=50`);
             if (data.success) {
                 const rawData = data.data || [];
                 const newData = rawData.map((item) => ({
@@ -1491,100 +1492,47 @@ const SmartBinApplication = () => {
                 </div>
             )}
 
-            {isPaymentModalOpen && (
-                <div className="modal-overlay">
-                    <div className="modal-content lg:p-8">
-                        <div className="flex justify-between items-center py-6 mx-8 border-b border-zinc-200">
-                            <h3 className="text-lg font-semibold text-zinc-800">Select Payment Method</h3>
-                            <button
-                                onClick={() => closeModal('payment')}
-                                aria-label="Close"
-                                className="text-zinc-700 hover:text-red-600"
-                            >
-                                <CloseIcon />
-                            </button>
-                        </div>
-                        <div className="py-6 space-y-4">
-                            <label className="px-6 py-4 rounded-lg flex items-center gap-4">
-                                <WalletIcon />
-                                <span className="text-sm font-medium text-zinc-800 flex-grow">
-                                    {`Pay from wallet (${pickUpAmount})`}
-                                </span>
-                                <input
-                                    type="radio"
-                                    name="paymentMethod"
-                                    id="wallet"
-                                    value="wallet"
-                                    checked={selectedPaymentMethod === 'wallet'}
-                                    onChange={() => handlePaymentMethodSelection('wallet')}
-                                    className="custom-radio"
-                                />
-                            </label>
-                            {paymentOptions.map((option) => {
-                                const Icon = option.icon;
-                                return (
-                                    <label
-                                        key={option.id}
-                                        className="px-6 py-4 rounded-lg flex items-center gap-4"
-                                    >
-                                        <Icon />
-                                        <span className="text-sm font-medium text-zinc-800 flex-grow">
-                                            {option.text}
-                                        </span>
-                                        <input
-                                            type="radio"
-                                            name="paymentMethod"
-                                            id={`payment_${option.id}`}
-                                            value={option.id}
-                                            checked={selectedPaymentMethod === option.id}
-                                            onChange={() => handlePaymentMethodSelection(option.id)}
-                                            className="custom-radio"
-                                        />
-                                    </label>
-                                );
-                            })}
-                        </div>
-                        <div className="px-6 py-4 flex flex-col items-center gap-3">
-                            {!selectedPaymentMethod ? (
-                                <p className="text-sm text-zinc-500">Please select a payment method</p>
-                            ) : selectedPaymentMethod === 'alatPay' ? (
-                                <Pay4ItButton
-                                    amount={pickUpAmount}
-                                    email={useAuthStore.getState().email || "manifestomixx@gmail.com"}
-                                    customerName={useCorporateStore.getState().corporateInfo.companyName || "Corporate User"}
-                                    description="Smart Bin Application Payment"
-                                    userType="corporate"
-                                    customEndpoint="/wallets/charge"
-                                    customPayload={{ paymentPurpose: "Smart Bin Application" }}
-                                    onSuccess={async (res) => {
-                                        console.log("Pay4It smart bin success:", res);
-                                        const finalRef = res.reference || res.tranref;
-                                        await SubmitPickupRequest({ ref: finalRef, amount: pickUpAmount, channel: "wallet" });
-                                    }}
-                                    onClose={() => {
-                                        console.log("Pay4It window closed");
-                                    }}
-                                    buttonText="Pay Now "
-                                    buttonClassName="btn btn-primary w-full"
-                                />
-                            ) : selectedPaymentMethod === 'wallet' ? (
-                                <button
-                                    onClick={handlePaymentWithWallet}
-                                    className="btn btn-primary w-full"
-                                >
-                                    Make Payment
-                                </button>
-                            ) : null}
-                            <button
-                                onClick={() => { closeModal('payment'); openModal('pickup'); }} // Inline handleBack logic
-                                className="w-full text-center font-medium text-green-700 hover:text-green-900 py-2"
-                            >
-                                Go back
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
+            <PaymentMethodModal
+                isOpen={isPaymentModalOpen}
+                amount={pickUpAmount}
+                description="Smart Bin application"
+                selectedMethod={selectedPaymentMethod}
+                onSelectMethod={handlePaymentMethodSelection}
+                cardMethodId="alatPay"
+                onClose={() => closeModal('payment')}
+                onBack={() => { closeModal('payment'); openModal('pickup'); }}
+            >
+                {!selectedPaymentMethod ? (
+                    <p className="text-sm text-zinc-500 text-center">Please select a payment method</p>
+                ) : selectedPaymentMethod === 'alatPay' ? (
+                    <Pay4ItButton
+                        amount={pickUpAmount}
+                        email={useAuthStore.getState().email || "manifestomixx@gmail.com"}
+                        customerName={useCorporateStore.getState().corporateInfo.companyName || "Corporate User"}
+                        description="Smart Bin Application Payment"
+                        userType="corporate"
+                        customEndpoint="/wallets/charge"
+                        customPayload={{ paymentPurpose: "Smart Bin Application" }}
+                        onSuccess={async (res) => {
+                            console.log("Pay4It smart bin success:", res);
+                            const finalRef = res.reference || res.tranref;
+                            await SubmitPickupRequest({ ref: finalRef, amount: pickUpAmount, channel: "wallet" });
+                        }}
+                        onClose={() => {
+                            console.log("Pay4It window closed");
+                        }}
+                        buttonText="Pay Now "
+                        buttonClassName="btn btn-primary w-full"
+                    />
+                ) : selectedPaymentMethod === 'wallet' ? (
+                    <button
+                        onClick={handlePaymentWithWallet}
+                        className="btn btn-primary w-full"
+                    >
+                        Make Payment
+                    </button>
+                ) : null}
+            </PaymentMethodModal>
 
 
 

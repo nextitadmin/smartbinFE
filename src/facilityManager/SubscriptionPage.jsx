@@ -6,6 +6,7 @@ import useAuthStore from '../store/authStore';
 import api from '../api/axiosConfig';
 import ServiceConfigNav from '../components/FacilityMgrServiceConfigNav';
 import Pay4ItButton from '../components/Pay4ItButton';
+import PaymentMethodModal from '../components/PaymentMethodModal';
 
 const InlineLoader = ({ className = "w-5 h-5" }) => (
     <svg className={`animate-spin ${className}`} xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
@@ -633,85 +634,39 @@ const ClientPreferences = () => {
                 </div>
             )}
 
-            {/* Payment Method Modal */}
-            {isPaymentModalOpen && (
-                <div className="fixed inset-0 bg-zinc-950/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-                    <div className="bg-white rounded-2xl w-full max-w-lg shadow-xl overflow-hidden max-h-[90vh] overflow-y-auto">
-                        <div className="px-6 py-4 border-b border-zinc-200 flex justify-between items-center">
-                            <h3 className="text-lg font-semibold text-zinc-800">Select Payment Method</h3>
-                            <button onClick={() => setIsPaymentModalOpen(false)} className="text-zinc-400 hover:text-zinc-600">
-                                <CloseIcon />
-                            </button>
-                        </div>
-                        <div className="p-6 space-y-4">
-                            <label className="px-6 py-4 rounded-xl border border-zinc-200 flex items-center gap-4 hover:bg-zinc-50 cursor-pointer">
-                                <WalletIcon />
-                                <span className="text-sm font-medium text-zinc-800 flex-grow">
-                                    {`Pay from wallet (₦${displayAmount.toLocaleString()})`}
-                                </span>
-                                <input
-                                    type="radio"
-                                    name="paymentMethod"
-                                    id="wallet"
-                                    value="wallet"
-                                    checked={selectedPaymentMethod === 'wallet'}
-                                    onChange={() => setSelectedPaymentMethod('wallet')}
-                                    className="custom-radio h-5 w-5 text-green-600"
-                                />
-                            </label>
-
-                            {paymentOptions.map((option) => (
-                                <label key={option.id} className="px-6 py-4 rounded-xl border border-zinc-200 flex items-center gap-4 hover:bg-zinc-50 cursor-pointer">
-                                    <span className="text-sm font-medium text-zinc-800 flex-grow">
-                                        {option.text}
-                                    </span>
-                                    <input
-                                        type="radio"
-                                        name="paymentMethod"
-                                        id={option.id}
-                                        value={option.id}
-                                        checked={selectedPaymentMethod === option.id}
-                                        onChange={() => setSelectedPaymentMethod(option.id)}
-                                        className="custom-radio h-5 w-5 text-green-600"
-                                    />
-                                </label>
-                            ))}
-                        </div>
-
-                        <div className="px-6 py-4 bg-zinc-50 border-t border-zinc-200 flex flex-col items-center gap-3">
-                            {selectedPaymentMethod === 'card' ? (
-                                <Pay4ItButton
-                                    amount={displayAmount}
-                                    email={FacilityMgr?.emailAddress || useAuthStore.getState().email || "facility@email.com"}
-                                    customerName={`${FacilityMgr?.firstName || ''} ${FacilityMgr?.lastName || ''}`.trim() || "Facility Manager"}
-                                    description="Smart Bin Facility Subscription"
-                                    userType="Facility"
-                                    onBeforePayment={checkSubscriptionBeforePayment}
-                                    onSuccess={handlePayment}
-                                    buttonText={`Pay ₦${displayAmount.toLocaleString()}`}
-                                    buttonClassName="w-full py-3 bg-green-700 hover:bg-green-800 text-white rounded-xl font-medium transition text-center block"
-                                />
-                            ) : (
-                                <button
-                                    onClick={handlePaymentWithWallet}
-                                    className="w-full py-3 bg-green-700 hover:bg-green-800 text-white rounded-xl font-medium transition"
-                                >
-                                    {`Pay ₦${displayAmount.toLocaleString()} from Wallet`}
-                                </button>
-                            )}
-                            <button
-                                onClick={() => {
-                                    setIsPaymentModalOpen(false);
-                                    setIsModalOpen(true);
-                                }}
-                                className="text-sm text-zinc-500 hover:text-zinc-800 font-medium py-1"
-                            >
-                                Back
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
+            <PaymentMethodModal
+                isOpen={isPaymentModalOpen}
+                amount={displayAmount}
+                description="Subscription payment"
+                selectedMethod={selectedPaymentMethod}
+                onSelectMethod={setSelectedPaymentMethod}
+                onClose={() => setIsPaymentModalOpen(false)}
+                onBack={() => {
+                    setIsPaymentModalOpen(false);
+                    setIsModalOpen(true);
+                }}
+            >
+                {selectedPaymentMethod === 'card' ? (
+                    <Pay4ItButton
+                        amount={displayAmount}
+                        email={FacilityMgr?.emailAddress || useAuthStore.getState().email || "facility@email.com"}
+                        customerName={`${FacilityMgr?.firstName || ''} ${FacilityMgr?.lastName || ''}`.trim() || "Facility Manager"}
+                        description="Smart Bin Facility Subscription"
+                        userType="Facility"
+                        onBeforePayment={checkSubscriptionBeforePayment}
+                        onSuccess={handlePayment}
+                        buttonText={`Pay ₦${displayAmount.toLocaleString()}`}
+                        buttonClassName="w-full py-3 bg-green-700 hover:bg-green-800 text-white rounded-xl font-medium transition text-center block"
+                    />
+                ) : (
+                    <button
+                        onClick={handlePaymentWithWallet}
+                        className="w-full py-3 bg-green-700 hover:bg-green-800 text-white rounded-xl font-medium transition"
+                    >
+                        {`Pay ₦${displayAmount.toLocaleString()} from Wallet`}
+                    </button>
+                )}
+            </PaymentMethodModal>
 
             {/* Custom Notification Toast */}
             {notification && (

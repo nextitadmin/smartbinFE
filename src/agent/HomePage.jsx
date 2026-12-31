@@ -6,6 +6,13 @@ import useAuthStore from '../store/authStore';
 import api from '../api/axiosConfig';
 import useAgentStore from '../store/useAgentStore';
 import Pay4ItButton from '../components/Pay4ItButton';
+import PaymentMethodModal from '../components/PaymentMethodModal';
+import KoboAmountInput from '../components/KoboAmountInput';
+import {
+    formatTopUpNaira,
+    isValidTopUpKobo,
+    koboToNaira,
+} from '../utils/koboAmount';
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -344,14 +351,14 @@ const Dashboard = () => {
     };
 
     const handleTopUpSubmit = async () => {
-        if (!topUpAmount || Number(topUpAmount) < 5000 || Number(topUpAmount) > 1000000) {
-            setNotification({ type: 'error', message: 'Enter a valid amount (minimum ₦5,000)' });
+        if (!isValidTopUpKobo(topUpAmount)) {
+            setNotification({ type: 'error', message: 'Enter a valid amount (minimum ₦5,000.00)' });
             return;
         }
         try {
             const clientRef = 'SBTP-' + Math.random().toString(36).substring(2, 10).toUpperCase() + Math.random().toString(36).substring(2, 10).toUpperCase();
             const { data } = await api.post('/wallets/topup', {
-                amount: Number(topUpAmount),
+                amount: koboToNaira(topUpAmount),
                 reference: clientRef,
             });
             if (data.succeeded || data.success) {
@@ -519,61 +526,37 @@ const Dashboard = () => {
                 </div>
             )}
 
-            {/* ── Payment Modal ── */}
-            {isPaymentModalOpen && (
-                <div className="modal-overlay">
-                    <div className="modal-content lg:p-8">
-                        <div className="flex justify-between items-center py-6 mx-8 border-b border-zinc-200">
-                            <h3 className="text-lg font-semibold text-zinc-800">Select Payment Method</h3>
-                            <button onClick={closeSubscription} aria-label="Close" className="text-zinc-700 hover:text-red-600">
-                                <CloseIcon />
-                            </button>
-                        </div>
-                        <div className="py-6 space-y-4">
-                            <label className="px-6 py-4 rounded-lg flex items-center gap-4">
-                                <WalletIcon />
-                                <span className="text-sm font-medium text-zinc-800 flex-grow">
-                                    Pay from wallet ({walletBalance || '₦0'})
-                                </span>
-                                <input type="radio" name="paymentMethod" value="wallet" checked={selectedPaymentMethod === 'wallet'} onChange={() => setSelectedPaymentMethod('wallet')} className="custom-radio" />
-                            </label>
-                            {paymentOptions.map((option) => {
-                                const Icon = option.icon;
-                                return (
-                                    <label key={option.id} className="px-6 py-4 rounded-lg flex items-center gap-4">
-                                        <Icon />
-                                        <span className="text-sm font-medium text-zinc-800 flex-grow">{option.text}</span>
-                                        <input type="radio" name="paymentMethod" value={option.id} checked={selectedPaymentMethod === option.id} onChange={() => setSelectedPaymentMethod(option.id)} className="custom-radio" />
-                                    </label>
-                                );
-                            })}
-                        </div>
-                        <div className="px-6 py-4 flex flex-col items-center gap-3">
-                            {selectedPaymentMethod === 'card' ? (
-                                <Pay4ItButton
-                                    amount={subscriptionPlans.find((item) => item.id === selectedSubscriptionPlan)?.amountVal ?? 0}
-                                    email={useAgentStore.getState().agentInfo?.emailAddress || useAuthStore.getState().email || "agent@email.com"}
-                                    customerName={`${useAgentStore.getState().agentInfo?.firstName || ''} ${useAgentStore.getState().agentInfo?.lastName || ''}`.trim() || "Agent User"}
-                                    userType="agent"
-                                    onSuccess={(res) => {
-                                        console.log("Pay4It subscription success:", res);
-                                        const finalRef = res.reference || res.tranref;
-                                        handlePayment({ data: { reference: finalRef } });
-                                    }}
-                                    onClose={() => {
-                                        console.log("Pay4It window closed");
-                                    }}
-                                    buttonText="Make Payment"
-                                    buttonClassName="btn btn-primary w-full"
-                                />
-                            ) : (
-                                <button onClick={handlePayment} className="btn btn-primary w-full">Make Payment</button>
-                            )}
-                            <button onClick={handleSubscriptionBack} className="w-full text-center font-medium text-green-700 hover:text-green-900 py-2">Go back</button>
-                        </div>
-                    </div>
-                </div>
-            )}
+            <PaymentMethodModal
+                isOpen={isPaymentModalOpen}
+                amount={subscriptionPlans.find((item) => item.id === selectedSubscriptionPlan)?.amountVal ?? 0}
+                description="Subscription payment"
+                walletBalance={walletBalance}
+                selectedMethod={selectedPaymentMethod}
+                onSelectMethod={setSelectedPaymentMethod}
+                onClose={closeSubscription}
+                onBack={handleSubscriptionBack}
+            >
+                {selectedPaymentMethod === 'card' ? (
+                    <Pay4ItButton
+                        amount={subscriptionPlans.find((item) => item.id === selectedSubscriptionPlan)?.amountVal ?? 0}
+                        email={useAgentStore.getState().agentInfo?.emailAddress || useAuthStore.getState().email || "agent@email.com"}
+                        customerName={`${useAgentStore.getState().agentInfo?.firstName || ''} ${useAgentStore.getState().agentInfo?.lastName || ''}`.trim() || "Agent User"}
+                        userType="agent"
+                        onSuccess={(res) => {
+                            console.log("Pay4It subscription success:", res);
+                            const finalRef = res.reference || res.tranref;
+                            handlePayment({ data: { reference: finalRef } });
+                        }}
+                        onClose={() => {
+                            console.log("Pay4It window closed");
+                        }}
+                        buttonText="Make Payment"
+                        buttonClassName="btn btn-primary w-full"
+                    />
+                ) : (
+                    <button onClick={handlePayment} className="btn btn-primary w-full">Make Payment</button>
+                )}
+            </PaymentMethodModal>
 
             {/* ── Success Modal ── */}
             {showSuccessModal && (
@@ -593,7 +576,7 @@ const Dashboard = () => {
                             <div className="w-full space-y-3 bg-[#F7F9FA] rounded-xl p-4 mb-8 text-left">
                                 <div className="flex justify-between items-center py-2">
                                     <span className="text-zinc-500">Amount</span>
-                                    <span className="font-medium text-zinc-800">{formatNaira(topUpAmount)}</span>
+                                    <span className="font-medium text-zinc-800">{formatTopUpNaira(topUpAmount)}</span>
                                 </div>
                                 <div className="flex justify-between items-center py-2">
                                     <span className="text-zinc-500">Payment Status</span>
@@ -649,30 +632,11 @@ const Dashboard = () => {
                                 <p className="text-zinc-500">Add funds to your wallet</p>
                             </div>
                             <div className="space-y-4">
-                                <div>
-                                    <label htmlFor="topup-amount" className="block font-medium text-zinc-700 mb-1">Amount to Top up</label>
-                                    <div className="relative mt-1 rounded-md shadow-sm">
-                                        <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
-                                            <span className="text-zinc-500">₦</span>
-                                        </div>
-                                        <input
-                                            type="number"
-                                            id="topup-amount"
-                                            value={topUpAmount}
-                                            onChange={(e) => setTopUpAmount(e.target.value)}
-                                            required
-                                            min="100"
-                                            max="1000000"
-                                            step="1"
-                                            placeholder="20000"
-                                            className="w-full pl-7 pr-4 py-2 border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-700 focus:border-transparent"
-                                        />
-                                    </div>
-                                    <div className="flex justify-between text-xs text-green-700 mt-1">
-                                        <span>Min: ₦100</span>
-                                        <span>Max: ₦1,000,000</span>
-                                    </div>
-                                </div>
+                                <KoboAmountInput
+                                    id="topup-amount"
+                                    value={topUpAmount}
+                                    onChange={setTopUpAmount}
+                                />
                                 <div>
                                     <label className="block font-medium text-zinc-700 mb-1">Choose Payment method</label>
                                     <div className="mt-1 mb-4 flex items-center gap-2 p-3 border border-zinc-300 rounded-xl bg-zinc-50">
@@ -680,7 +644,7 @@ const Dashboard = () => {
                                     </div>
                                 </div>
                                 <Pay4ItButton
-                                    amount={parseInt(topUpAmount) || 0}
+                                    amount={koboToNaira(topUpAmount)}
                                     email={useAgentStore.getState().agentInfo?.emailAddress || useAuthStore.getState().email || "agent@email.com"}
                                     customerName={`${useAgentStore.getState().agentInfo?.firstName || ''} ${useAgentStore.getState().agentInfo?.lastName || ''}`.trim() || "Agent User"}
                                     userType="agent"

@@ -26,7 +26,7 @@ const PaymentReceipts = () => {
 
     const fetchData = async () => {
         try {
-            const { data } = await api.get(`/facility-manager/payment?page=1&limit=10000`);
+            const { data } = await api.get(`/facility-manager/payment?page=1&limit=50`);
             if (data.success && data.data) {
                 const transactions = data.data.transactions || (Array.isArray(data.data) ? data.data : []);
                 const newData = transactions.map((item) => ({

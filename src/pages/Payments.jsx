@@ -40,7 +40,7 @@ const PaymentReceipts = () => {
 
     const fetchData = async () => {
         try {
-            const { data } = await api.get(`/residents/payment?page=1&limit=10000`);
+            const { data } = await api.get(`/residents/payment?page=1&limit=50`);
             const succeeded = data.succeeded || data.success;
             if (succeeded) {
                 const rawData = data.data?.transactions || data.data?.data || data.data?.items || data.data || data.items || data;

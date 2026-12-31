@@ -28,7 +28,7 @@ const PaymentReceipts = () => {
 
     const fetchData = async () => {
         try {
-            const endpoint = `/corporate/payments?AccountNo=${useCorporateStore.getState().corporateInfo.accountNo}&page=1&limit=10000`;
+            const endpoint = `/corporate/payments?AccountNo=${useCorporateStore.getState().corporateInfo.accountNo}&page=1&limit=50`;
             console.log("Calling API endpoint:", endpoint);
             
             const { data } = await api.get(endpoint);

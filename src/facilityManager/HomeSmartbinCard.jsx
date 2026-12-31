@@ -7,6 +7,7 @@ import api from '../api/axiosConfig';
 import Pay4ItButton from '../components/Pay4ItButton';
 import useAuthStore from '../store/authStore';
 import useFacilityMgrStore from '../store/useFacilityMgrStore';
+import PaymentMethodModal from '../components/PaymentMethodModal';
 
 const CheckIcon = ({ className = "h-5 w-5" }) => (
     <svg
@@ -1241,99 +1242,35 @@ const SmartBinTableCard = () => {
                     )}
 
             </div>
-            {isPaymentModalOpen && (
-                <div className="modal-overlay">
-                    <div className="modal-content lg:p-8">
-                        <div className="flex justify-between items-center py-6 mx-8 border-b border-zinc-200">
-                            <h3 className="text-lg font-semibold text-zinc-800">Select Payment Method</h3>
-                            <button
-                                onClick={() => closeModal('payment')}
-                                aria-label="Close"
-                                className="text-zinc-700 hover:text-red-600"
-                            >
-                                <CloseIcon />
-                            </button>
-                        </div>
-
-                        <div className="py-6 space-y-4">
-                            <label className="px-6 py-4 rounded-lg flex items-center gap-4">
-                                <WalletIcon />
-                                <span className="text-sm font-medium text-zinc-800 flex-grow">
-                                    Pay from wallet (₦{smartBinAmount})
-                                </span>
-                                <input
-                                    type="radio"
-                                    name="paymentMethod"
-                                    id="wallet"
-                                    value="wallet"
-                                    checked={selectedPaymentMethod === 'wallet'}
-                                    onChange={() => setSelectedPaymentMethod('wallet')}
-                                    className="custom-radio"
-                                />
-                            </label>
-
-                            {paymentOptions.map((option) => {
-                                const Icon = option.icon;
-                                return (
-                                    <label
-                                        key={option.id}
-                                        className="px-6 py-4 rounded-lg flex items-center gap-4"
-                                    >
-                                        <Icon />
-                                        <span className="text-sm font-medium text-zinc-800 flex-grow">
-                                            {option.text}
-                                        </span>
-                                        <input
-                                            type="radio"
-                                            name="paymentMethod"
-                                            id={`payment_${option.id}`}
-                                            value={option.id}
-                                            checked={selectedPaymentMethod === option.id}
-                                            onChange={() => setSelectedPaymentMethod(option.id)}
-                                            className="custom-radio"
-                                        />
-                                    </label>
-                                );
-                            })}
-                        </div>
-
-                        <div className="px-6 py-4 flex flex-col items-center gap-3">
-                            {
-                                selectedPaymentMethod === 'card' ?
-                                    (
-                                        <Pay4ItButton
-                                            email={FacilityMgr?.emailAddress || "facility@email.com"}
-                                            name={`${FacilityMgr?.firstName || ''} ${FacilityMgr?.lastName || ''}`.trim() || "Facility Manager"}
-                                            amount={smartBinAmount}
-                                            description="Smart Bin Application Payment"
-                                            userType="Facility"
-                                            onSuccess={(ref) => handlePayment({ reference: ref, channel: 'card' })}
-                                            buttonText="Pay Now "
-                                            buttonClassName="btn btn-primary w-full"
-                                        />
-                                    )
-                                    :
-                                    (
-                                        <button
-                                            onClick={handlePaymentWithWallet}
-                                            className="btn btn-primary w-full"
-                                        >
-                                            Make Payment
-                                        </button>
-
-                                    )
-
-                            }
-                            <button
-                                onClick={() => handleBack()}
-                                className="w-full text-center font-medium text-green-700 hover:text-green-900 py-2"
-                            >
-                                Go back
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
+            <PaymentMethodModal
+                isOpen={isPaymentModalOpen}
+                amount={smartBinAmount}
+                description="Smart Bin application"
+                selectedMethod={selectedPaymentMethod}
+                onSelectMethod={setSelectedPaymentMethod}
+                onClose={() => closeModal('payment')}
+                onBack={() => handleBack()}
+            >
+                {selectedPaymentMethod === 'card' ? (
+                    <Pay4ItButton
+                        email={FacilityMgr?.emailAddress || "facility@email.com"}
+                        name={`${FacilityMgr?.firstName || ''} ${FacilityMgr?.lastName || ''}`.trim() || "Facility Manager"}
+                        amount={smartBinAmount}
+                        description="Smart Bin Application Payment"
+                        userType="Facility"
+                        onSuccess={(ref) => handlePayment({ reference: ref, channel: 'card' })}
+                        buttonText="Pay Now "
+                        buttonClassName="btn btn-primary w-full"
+                    />
+                ) : (
+                    <button
+                        onClick={handlePaymentWithWallet}
+                        className="btn btn-primary w-full"
+                    >
+                        Make Payment
+                    </button>
+                )}
+            </PaymentMethodModal>
             {notification && (
                 <div
                     // Using fixed positioning to overlay on the page
