@@ -7,6 +7,7 @@ import useAuthStore from '../store/authStore';
 import useResidentStore from '../store/useResidentStore';
 import { exportToCSV } from '../utils/exportHelper';
 import PaymentMethodModal from '../components/PaymentMethodModal';
+import { useWasteBillAmount } from '../hooks/useServiceChargeAmount';
 
 const Wastes = () => {
     // --- State ---
@@ -25,7 +26,7 @@ const Wastes = () => {
     const itemsPerPage = 6;
     const [otherReason, setOtherReason] = useState('');
     const [notification, setNotification] = useState(null);
-    const [pickUpAmount, setPickUpAmount] = useState(100000);
+    const pickUpAmount = useWasteBillAmount();
     const [walletBalance, setWalletBalance] = useState(0);
     const [debitType, setDebitType] = useState(''); // 'wallet' or 'smartbin'
     const noteOptions = ['An Occasion', 'An Emergency', 'Other reasons'];
@@ -325,9 +326,6 @@ const Wastes = () => {
             const succeeded = response.data?.succeeded || response.data?.success;
             if (succeeded && data) {
                 setWalletBalance(data.balance || 0);
-                // Waste pickup standard fee is 100,000; do not overwrite with data.amountToDebit
-                // which is 10,000 for Smart Bin purchase
-                setPickUpAmount(100000);
                 setDebitType(data.debitType || data.status || 'standard');
                 console.log(data.debitType || data.status || 'standard', " debit type");
                 console.log("Waste pickup amount:", 100000);

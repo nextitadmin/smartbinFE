@@ -7,6 +7,7 @@ import useAuthStore from '../store/authStore';
 import useFacilityMgrStore from '../store/useFacilityMgrStore';
 import { exportToCSV } from '../utils/exportHelper';
 import PaymentMethodModal from '../components/PaymentMethodModal';
+import { useWasteBillAmount } from '../hooks/useServiceChargeAmount';
 
 const ChevronDownIcon = ({ className = "h-5 w-5" }) => (
     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className={className}>
@@ -190,7 +191,7 @@ const SmartBinApplication = () => {
     const [isCustomerListOpen, setIsCustomerListOpen] = useState(false);
     const [customerNameList, setCustomerNameList] = useState([]);
     const FacilityMgr = useFacilityMgrStore.getState().facilityMgrInfo;
-    const [pickUpAmount, setPickUpAmount] = useState(5000);
+    const pickUpAmount = useWasteBillAmount();
     const [debitType, setDebitType] = useState('');
 
 
@@ -239,10 +240,8 @@ const SmartBinApplication = () => {
             console.log("Response from fetch-amount:", response);
             const data = response.data?.data;
             if ((response.data?.success || response.data?.succeeded) && data) {
-                setPickUpAmount(5000);
                 setDebitType(data.debitType || data.status || 'standard');
                 console.log(data.status || data.debitType, " debit type");
-                console.log("Smart bin amount fetched:", 5000);
             } else {
                 console.error("Failed to fetch smart bin amount:", response.data?.message || 'Unknown error');
             }
@@ -956,7 +955,7 @@ const SmartBinApplication = () => {
             </div>
             <PaymentMethodModal
                 isOpen={isPaymentModalOpen}
-                amount={pickUpAmount || 5000}
+                amount={pickUpAmount}
                 description="Waste pickup payment"
                 selectedMethod={selectedPaymentMethod}
                 onSelectMethod={setSelectedPaymentMethod}
@@ -967,7 +966,7 @@ const SmartBinApplication = () => {
                     <Pay4ItButton
                         email={FacilityMgr?.emailAddress || "facility@email.com"}
                         name={`${FacilityMgr?.firstName || ''} ${FacilityMgr?.lastName || ''}`.trim() || "Facility Manager"}
-                        amount={pickUpAmount || 5000}
+                        amount={pickUpAmount}
                         description="Waste Pickup Payment"
                         userType="Facility"
                         onSuccess={(ref) => handlePayment({ reference: ref, channel: 'card' })}

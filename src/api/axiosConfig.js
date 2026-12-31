@@ -5,7 +5,6 @@ import useResidentStore from '../store/useResidentStore';
 
 const api = axios.create({
   baseURL: 'https://smartbin-be.next-itservices.com/api/v1/',
-  // baseURL: 'http://localhost:4001/api/v1/',
 });
 
 api.interceptors.request.use((config) => {

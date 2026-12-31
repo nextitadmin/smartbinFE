@@ -6,6 +6,7 @@ import Pay4ItButton from '../components/Pay4ItButton';
 import useAuthStore from '../store/authStore';
 import useAgentStore from '../store/useAgentStore';
 import PaymentMethodModal from '../components/PaymentMethodModal';
+import { useWasteBillAmount } from '../hooks/useServiceChargeAmount';
 
 const ChevronDownIcon = ({ className = "h-5 w-5" }) => (
     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className={className}>
@@ -311,7 +312,7 @@ const SmartBinApplication = () => {
     const [isCustomerListOpen, setIsCustomerListOpen] = useState(false);
     const [customerNameList, setCustomerNameList] = useState(['John Babatunde', 'Alima Philips']);
     const Agent = useAgentStore.getState().agentInfo;
-    const [pickUpAmount, setPickUpAmount] = useState(0);
+    const pickUpAmount = useWasteBillAmount();
     const [debitType, setDebitType] = useState('');
 
 
@@ -351,10 +352,8 @@ const SmartBinApplication = () => {
             console.log("Response from fetch-amount:", response);
             const data = response.data?.data || response.data;
             if (response.data?.success || response.data?.succeeded) {
-                setPickUpAmount(5000);
                 setDebitType(data?.debitType);
                 console.log(debitType, " debit type");
-                console.log("Waste amount set:", 5000);
             } else {
                 console.error("Failed to fetch wallet info:", response.data?.message || response.message);
             }
@@ -910,7 +909,7 @@ const SmartBinApplication = () => {
             </div>
             <PaymentMethodModal
                 isOpen={isPaymentModalOpen}
-                amount={pickUpAmount || 5000}
+                amount={pickUpAmount}
                 description="Waste pickup payment"
                 selectedMethod={selectedPaymentMethod}
                 onSelectMethod={setSelectedPaymentMethod}
@@ -921,7 +920,7 @@ const SmartBinApplication = () => {
                     <Pay4ItButton
                         email={Agent?.emailAddress || "agent@email.com"}
                         name={`${Agent?.firstName || ''} ${Agent?.lastName || ''}`.trim() || "Agent Manager"}
-                        amount={pickUpAmount || 5000}
+                        amount={pickUpAmount}
                         description="Waste Pickup Payment"
                         userType="Agent"
                         onSuccess={(ref) => handlePayment({ reference: ref, channel: 'card' })}

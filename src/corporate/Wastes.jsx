@@ -9,6 +9,7 @@ import useCorporateStore from '../store/useCorporateStore';
 import ScheduleWasteCollectionModal from '../components/CorporateSchedulePickupForm';
 import PaymentMethodModal from '../components/PaymentMethodModal';
 import { exportToCSV } from '../utils/exportHelper';
+import { useWasteBillAmount } from '../hooks/useServiceChargeAmount';
 
 const Wastes = () => {
     // --- State (Keep only states used in Wastes itself) ---
@@ -26,7 +27,7 @@ const Wastes = () => {
 
     const itemsPerPage = 10;
     const [notification, setNotification] = useState(null);
-    const [pickUpAmount, setPickUpAmount] = useState(5000);
+    const pickUpAmount = useWasteBillAmount();
     const [debitType, setDebitType] = useState(''); // 'wallet' or 'smartbin'
     const Corporate = useCorporateStore((state) => state.corporateInfo);
 
